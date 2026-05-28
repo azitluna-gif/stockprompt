@@ -181,6 +181,65 @@ sp screen daily                 # 오늘 +2% 이상 종목
 
 sp prompt list                  # 등록된 프롬프트
 sp prompt <name> <ticker>       # 프롬프트 생성
+
+sp skill sync                   # 프롬프트 → Claude Code skill 동기화
+sp skill list                   # 등록된 sp-* skill
+```
+
+---
+
+## 친구들과 협업 (GitHub로 프롬프트 공유)
+
+### 원칙
+
+- **commit 대상**: `prompts/templates/*.md.j2` (원본 템플릿) + `.claude/skills/{기존 4개}/` (사람이 작성한 자산)
+- **commit 안 함**: `.claude/skills/sp-*/` (자동 생성 결과물 — `.gitignore` 처리됨)
+
+이렇게 하면 PR 리뷰가 깔끔합니다 — 누군가 새 프롬프트 추가하면 PR에 `.md.j2` 한 파일만 보이고, 자동 생성된 `.md` 중복 변경은 없습니다.
+
+### 협업 흐름
+
+**새 프롬프트 추가하는 친구 (작성자)**:
+```bash
+# 1. 새 템플릿 만들기
+vim prompts/templates/내분석.md.j2     # frontmatter + 본문
+
+# 2. 로컬에서 확인
+sp skill sync                          # SKILL.md 자동 생성 (gitignore라 commit 안 됨)
+sp prompt 내분석 005930                # 실제 동작 확인
+
+# 3. push
+git add prompts/templates/내분석.md.j2
+git commit -m "feat: 내분석 프롬프트 추가"
+git push
+```
+
+**프롬프트 받는 친구**:
+```bash
+git pull                               # post-merge hook이 자동으로 sp skill sync 실행
+# → .claude/skills/sp-내분석/SKILL.md 자동 생성
+# → Claude Code에서 즉시 자연어로 호출 가능
+```
+
+post-merge hook은 `setup.sh` / `setup.ps1` 실행 시 자동 설치됩니다. hook 없이도 `sp skill sync` 한 줄로 같은 효과.
+
+### 안전장치
+
+- `.env`, `.venv/`, `data/`, `reports/`, `docs_cache/`, `__pycache__/` 모두 `.gitignore`
+- `.claude/settings.local.json` (사용자별 권한 설정)도 ignore — 친구마다 다른 설정 가능
+- 시크릿(API 키)은 절대 commit 안 됨
+
+### GitHub repo 만들기
+
+```bash
+# 새 GitHub repo (web에서 생성 후)
+git remote add origin https://github.com/<user>/<repo>.git
+git push -u origin main
+
+# 친구는 한 줄로 시작
+git clone https://github.com/<user>/<repo>.git stockprompt
+cd stockprompt
+./setup.sh        # 의존성 + DB + skill 동기화 + hook 설치
 ```
 
 ---
