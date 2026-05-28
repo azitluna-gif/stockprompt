@@ -199,16 +199,16 @@ sp skill list                   # 등록된 sp-* skill
 
 ### 협업 흐름
 
-**새 프롬프트 추가하는 친구 (작성자)**:
+**새 프롬프트 추가하는 친구 (작성자)** — OS 무관:
 ```bash
-# 1. 새 템플릿 만들기
-vim prompts/templates/내분석.md.j2     # frontmatter + 본문
+# 1. 새 템플릿 만들기 (메모장·VSCode 등 아무 에디터)
+#    prompts/templates/내분석.md.j2
 
 # 2. 로컬에서 확인
 sp skill sync                          # SKILL.md 자동 생성 (gitignore라 commit 안 됨)
 sp prompt 내분석 005930                # 실제 동작 확인
 
-# 3. push
+# 3. push (git 명령은 OS 무관)
 git add prompts/templates/내분석.md.j2
 git commit -m "feat: 내분석 프롬프트 추가"
 git push
@@ -216,12 +216,18 @@ git push
 
 **프롬프트 받는 친구**:
 ```bash
-git pull                               # post-merge hook이 자동으로 sp skill sync 실행
-# → .claude/skills/sp-내분석/SKILL.md 자동 생성
-# → Claude Code에서 즉시 자연어로 호출 가능
+git pull
 ```
 
-post-merge hook은 `setup.sh` / `setup.ps1` 실행 시 자동 설치됩니다. hook 없이도 `sp skill sync` 한 줄로 같은 효과.
+`git pull` 후 처리는 OS에 따라 자동 / 수동:
+
+- **macOS / Linux**: `setup.sh` 가 설치한 post-merge hook이 자동으로 `sp skill sync` 실행 → 추가 명령 불필요.
+- **Windows**: `setup.ps1` 도 같은 hook을 설치하지만, hook은 Git for Windows의 **Git Bash**에서만 동작. PowerShell 단독 사용자는 `git pull` 후 한 줄 추가:
+  ```powershell
+  sp skill sync
+  ```
+
+어느 OS든 결과는 동일 — `.claude/skills/sp-내분석/SKILL.md` 자동 생성 → Claude Code에서 자연어로 즉시 호출 가능.
 
 ### 안전장치
 
@@ -231,16 +237,33 @@ post-merge hook은 `setup.sh` / `setup.ps1` 실행 시 자동 설치됩니다. h
 
 ### GitHub repo 만들기
 
+**저장소 주인 (한 번만 — OS 무관)**:
 ```bash
-# 새 GitHub repo (web에서 생성 후)
+# GitHub web에서 새 repo 만든 후 (private 권장)
 git remote add origin https://github.com/<user>/<repo>.git
 git push -u origin main
+```
 
-# 친구는 한 줄로 시작
+**친구가 처음 받을 때**:
+
+clone은 OS 무관:
+```bash
 git clone https://github.com/<user>/<repo>.git stockprompt
 cd stockprompt
-./setup.sh        # 의존성 + DB + skill 동기화 + hook 설치
 ```
+
+그 다음 setup 스크립트 — OS별로:
+
+**macOS / Linux**:
+```bash
+./setup.sh        # 의존성 + DB + skill 동기화 + post-merge hook 설치
+```
+
+**Windows (PowerShell)**:
+```powershell
+.\setup.ps1       # 같은 작업을 PowerShell로
+```
+(처음에 "스크립트 실행이 비활성화" 에러 나면 README 트러블슈팅 섹션 참고)
 
 ---
 
