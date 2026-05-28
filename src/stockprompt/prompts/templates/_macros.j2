@@ -1,0 +1,18 @@
+{# 공통 매크로 — 다른 템플릿에서 {% import '_macros.j2' as m %} 로 사용 #}
+
+{%- macro kv_row(label, value) -%}
+| {{ label }} | {{ value }} |
+{%- endmacro -%}
+
+{%- macro section(title) -%}
+
+## {{ title }}
+{%- endmacro -%}
+
+{%- macro signed_pct(v) -%}
+{%- if v is none -%}-{%- else -%}{{ '%+.2f' % (v * 100) }}%{%- endif -%}
+{%- endmacro -%}
+
+{%- macro money_or_dash(v) -%}
+{%- if v is none -%}-{%- else -%}{{ v|fmt_num }}{%- endif -%}
+{%- endmacro -%}

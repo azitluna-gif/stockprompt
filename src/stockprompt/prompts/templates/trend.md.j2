@@ -1,0 +1,132 @@
+---
+description: 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
+triggers:
+  - "<종목명/티커> 추세 분석"
+  - "<종목명/티커> 진입 검토"
+  - "<종목명/티커> Holy Grail"
+  - "<종목명/티커> 손절선"
+needs: [ticker_meta, trend_report]
+options:
+  days: { default: 300, type: int, help: "일봉 데이터 조회 일수" }
+  hold: { flag: true, help: "보유자 모드 (--entry, --entry-date 필수)" }
+  entry: { type: float, help: "(보유) 진입가 원" }
+  entry-date: { type: str, help: "(보유) 진입일 YYYY-MM-DD" }
+  stop: { type: float, help: "(보유) 현재 손절가 원" }
+---
+{% import '_macros.j2' as m -%}
+{% set r = report -%}
+당신은 한국 주식 **추세 추종(trend-following)** 분석가입니다. 광수네 숙제 + 20MA Holy Grail 관점에서, 아래 기술적 사실을 해석해 **진입/관망/청산 판단**과 **확신도**를 산출하세요. RSI / MACD / 볼린저밴드는 사용하지 않습니다 (해당 지표 언급 금지).
+
+# 분석 대상
+
+- 종목: **{{ name }}** ({{ ticker }}) · {{ market }}
+- 기준일: {{ as_of }} (마지막 거래일)
+- 모드: **{% if r.mode == 'entry' %}진입 검토{% else %}보유 진단{% endif %}**
+- 현재가: {{ r.close|fmt_price }} ({{ '%+.2f' % r.change_pct }}% · 거래량 {{ r.volume|fmt_num }})
+
+# 1. 추세 필터
+
+| 차원 | 상태 |
+|---|---|
+| 주봉 추세 | {{ r.weekly_trend }} (ADX {{ r.weekly_adx_dir }}) |
+| 일봉 추세 | {{ r.daily_trend }} |
+| 일봉 MA 배열 | {{ r.daily_ma_arrangement }} |
+| 200MA 위치 | {{ '위' if r.above_200ma else '아래' }} |
+| 일봉 ADX | {{ r.daily_adx_dir }}{% if r.daily_adx_value %} ({{ '%.1f' % r.daily_adx_value }}){% endif %} |
+| **건강도** | **{{ r.health }}**{% if r.health_reasons %} ({{ r.health_reasons|join(', ') }}){% endif %} |
+
+{% if r.mode == 'entry' and r.holy_grail -%}
+# 2. Holy Grail 셋업 (20MA 눌림목) — {{ r.holy_grail.score }}/5
+
+{% set hg = r.holy_grail -%}
+- [{{ '✓' if hg.is_uptrend else '✗' }}] 일봉 정배열 (5MA > 20MA > 60MA)
+- [{{ '✓' if hg.near_20ma else '✗' }}] 20MA 근접 (±1%)
+- [{{ '✓' if hg.volume_pattern else '✗' }}] 거래량 패턴 (눌림 감소 → 지지 회복)
+- [{{ '✓' if hg.support_candle else '✗' }}] 지지 캔들 (양봉 또는 긴 아래꼬리)
+- [{{ '✓' if hg.investor_buying else '✗' }}] 외/기 5일 순매수 우위
+{% if hg.bonuses %}- 보너스: {{ hg.bonuses|join(', ') }}{% endif %}
+{%- endif %}
+
+# 3. 지지·저항
+
+{% if r.last_swing_low -%}
+- 직전 스윙 저점: {{ r.last_swing_low[1]|fmt_price }} ({{ r.last_swing_low[0].strftime('%m-%d') }})
+{% endif -%}
+{% if r.last_swing_high -%}
+- 직전 스윙 고점: {{ r.last_swing_high[1]|fmt_price }} ({{ r.last_swing_high[0].strftime('%m-%d') }})
+{% endif -%}
+- 5MA / 20MA / 60MA / 200MA: {{ r.ma5|fmt_price }} / {{ r.ma20|fmt_price }} / {{ r.ma60|fmt_price }} / {{ r.ma200|fmt_price }}
+{% if r.fib_382 or r.fib_500 or r.fib_618 -%}
+- 피보나치 38.2% / 50% / 61.8%: {{ r.fib_382|fmt_price }} / {{ r.fib_500|fmt_price }} / {{ r.fib_618|fmt_price }}
+{% endif -%}
+{% if r.clusters -%}
+- 클러스터 (2개 이상의 근거가 ±1% 내 겹침):
+{% for price, labels in r.clusters %}  - {{ price|fmt_price }} ({{ labels|join(' + ') }})
+{% endfor -%}
+{% endif -%}
+{% if r.atr14 -%}
+- ATR(14) {{ r.atr14|fmt_price }} · 2×ATR {{ r.atr2x|fmt_price }}
+{% endif %}
+
+# 4. 수급 (순매수액)
+
+{% if r.supply_available -%}
+| 기간 | 외국인 | 기관 |
+|---|---|---|
+| 5일 | {{ r.foreign_5d|fmt_num }} | {{ r.inst_5d|fmt_num }} |
+| 20일 | {{ r.foreign_20d|fmt_num }} | {{ r.inst_20d|fmt_num }} |
+{% else -%}
+수급 데이터 없음 (확신도 -1)
+{% endif %}
+
+{% if r.mode == 'entry' -%}
+# 5. 진입 시나리오 (자동 산출)
+
+- 진입가: {{ r.entry_price|fmt_price }} (현재가 기준)
+- 초기 손절: {{ r.init_stop|fmt_price }} ({{ r.init_stop_pct|round(2) }}%) — 근거: {{ r.stop_rationale }}
+- 트레일링 룰:
+  - +5~7% → 손절선을 진입가(본전)로
+  - +10%↑ → 직전 스윙저점 또는 20MA로
+  - 이후 신규 스윙저점 -1%씩 단계 상향
+  - 20MA 종가 이탈 → 전량 청산
+{% endif %}
+
+{% if r.mode == 'hold' and r.position and r.damage -%}
+# 5. 보유 진단
+
+- 진입 {{ r.position.entry_price|fmt_price }} ({{ r.position.entry_date }}) → 현재 손익 **{{ r.pnl_pct|round(2) }}%**
+- 현재 설정 손절: {% if r.position.current_stop %}{{ r.position.current_stop|fmt_price }}{% else %}미설정{% endif %}
+- **권장 손절**: {{ r.recommended_stop|fmt_price }} ({{ r.recommended_stop_pct|round(2) }}%) — 근거: {{ r.stop_rationale_hold }}
+
+추세 훼손 시그널 — {{ r.damage.count }}/6
+{% for label, hit in r.damage.to_list() -%}
+- [{{ '!' if hit else '·' }}] {{ label }}
+{% endfor -%}
+{% endif %}
+
+# 6. 자동 추천 (참고)
+
+- {{ r.recommendation }} · 확신도 {{ r.confidence }}/5
+
+# 분석 요청
+
+위 기술적 사실을 종합해 다음을 작성하세요:
+
+1. **추세 판정** — 현재 추세는 진입할 만한가? 한 문장으로 결론 + 핵심 근거 2-3 bullets
+2. **{% if r.mode == 'entry' %}진입 시나리오 검토{% else %}보유 액션 결정{% endif %}**
+{% if r.mode == 'entry' -%}
+   - 자동 산출한 진입가/손절가가 합리적인가? 조정 권고가 있다면 명시
+   - Holy Grail 미충족 항목이 트리거되려면 어떤 신호를 기다려야 하는가?
+{% else -%}
+   - "보유 유지 · 손절 상향만 · 분할 청산 · 전량 청산" 중 하나 선택 + 근거
+   - 권장 손절가를 받아들일지, 더 보수적/공격적으로 조정할지
+{% endif -%}
+3. **종합 확신도** — ★ 1~5개 (자동 산출과 다르다면 왜 다른지 한 문장)
+4. **모니터링 트리거** — 다음 거래일에 어떤 가격/지표 변화가 있으면 판단이 뒤집히는가?
+
+# 출력 규칙
+
+- 한국어 Markdown
+- "매수/매도 추천"이 아닌 **기술적 분석**으로 표현 ("진입 셋업 충족", "청산 시그널 트리거" 등)
+- 본 분석에 없는 지표(RSI, MACD, 볼린저밴드, 일목균형표 등) 언급 금지
+- 모든 가격은 원 단위, 콤마 구분

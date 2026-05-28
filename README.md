@@ -1,0 +1,308 @@
+# stockprompt
+
+KRX + DART 데이터를 활용한 한국 주식 분석/밸류에이션 툴킷. 두 가지 방식으로 LLM과 연결됩니다:
+
+**1. Claude Code에서 자연어로** (추천 · API 비용 0)
+```
+> 삼성전자 한 줄 평가해줘
+> 삼성전자 밸류에이션
+> SK하이닉스 진입 검토
+```
+→ stockprompt가 자동으로 자체 skill(`sp-*`)을 등록해두면, 위 자연어 한 줄로 데이터 수집·분석 워크플로가 동작합니다.
+
+**2. CLI로 프롬프트만 생성 → 원하는 LLM에 붙여넣기**
+```bash
+sp prompt valuation 005930   # 삼성전자 밸류에이션 프롬프트 (stdout)
+sp prompt sample 005930      # 핵심지표 프롬프트
+sp prompt list               # 사용 가능한 모든 프롬프트
+
+sp prompt valuation 005930 | pbcopy   # macOS — 클립보드 → ChatGPT/Claude 웹에 붙여넣기
+```
+
+---
+
+## 빠른 시작 (비개발자용 · 약 15분)
+
+### 1. Python 3.13 설치
+
+**macOS**:
+```bash
+brew install python@3.13
+```
+Homebrew가 없으면 먼저 https://brew.sh 에서 설치.
+
+**Windows**:
+https://www.python.org/downloads/ 에서 Python 3.13 인스톨러 다운로드 → "Add Python to PATH" 체크 후 설치.
+
+확인:
+```bash
+python3.13 --version   # Python 3.13.x 가 나오면 OK
+```
+
+### 2. 프로젝트 받기
+
+```bash
+cd ~
+git clone <이 저장소 URL> stockprompt   # 또는 zip 다운로드 후 압축 해제
+cd stockprompt
+```
+
+### 3. 자동 설치 스크립트
+
+**macOS / Linux**:
+```bash
+./setup.sh
+```
+
+**Windows (PowerShell)**:
+```powershell
+.\setup.ps1
+```
+
+> Windows에서 "스크립트 실행이 비활성화되어 있습니다" 에러가 나면 PowerShell을 **관리자 권한으로** 열고 한 번만:
+> ```powershell
+> Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+> ```
+> 그 다음 `.\setup.ps1` 다시 실행.
+
+이 한 줄이 다 해줍니다:
+- 가상환경(`.venv/`) 생성
+- 의존성 설치 (`pip install -e .`)
+- SQLite 스키마 초기화
+- `.env` 템플릿 복사
+
+수동으로 하려면 [수동 설치](#수동-설치) 참고.
+
+### 4. API 키 발급 (둘 다 무료)
+
+**DART (전자공시) — 필수**
+1. https://opendart.fss.or.kr/ 접속 → 회원가입
+2. 로그인 후 "인증키 신청/관리" → 신청 (즉시 발급)
+3. 발급된 키를 `.env` 파일에 입력 (`.env.example` 복사해서 사용):
+   ```bash
+   cp .env.example .env
+   # .env 파일을 열고 DART_API_KEY=발급받은키 입력
+   ```
+
+**KRX 회원 (선택, 권장)**
+- 단일 종목 시계열만 쓸 거면 없어도 됨
+- 시총·거래대금·종목마스터·스크리닝 기능 쓰려면 필수
+- https://global.krx.co.kr/ 회원가입 후 `.env`에 `KRX_ID`, `KRX_PW` 입력
+
+### 5. 가상환경 활성화 (이후 작업마다 필요)
+
+**macOS / Linux**:
+```bash
+source .venv/bin/activate
+```
+
+**Windows (PowerShell)**:
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+**Windows (CMD)**:
+```cmd
+.venv\Scripts\activate.bat
+```
+
+프롬프트 앞에 `(.venv)` 가 보이면 활성화된 상태. 다른 터미널 창에서 작업할 때마다 다시 해야 합니다.
+
+### 6. 데이터 받기는 자동 (선택사항)
+
+`sp prompt ...` 호출 시 캐시가 없으면 자동으로 받아옵니다. 미리 받아둘 거면:
+
+```bash
+sp fetch all 005930          # 삼성전자 5년치 가격·재무·공시 한 번에
+sp info 005930               # 캐시 상태 확인
+```
+
+처음 호출은 1-2분 걸려요 (정상). 캐시되면 다음부터 즉시 동작.
+
+### 7. 두 가지 사용법
+
+#### A. Claude Code (권장 — API 비용 0)
+
+`setup.sh`가 자동으로 등록해놓은 `sp-*` skill 덕분에 자연어 한 줄이면 끝:
+
+```
+> 삼성전자 한 줄 평가해줘
+> SK하이닉스 밸류에이션
+> 005930 진입 검토
+```
+
+Claude Code가 알아서 적절한 `sp-*` skill 활성화 → `sp prompt <name> <ticker>` 실행 → 받은 프롬프트로 자기 자신이 분석 → 응답 작성.
+
+확인:
+```bash
+sp skill list      # 등록된 sp-* skill 목록
+sp skill sync      # 새 프롬프트 만든 후 강제 갱신
+```
+
+#### B. CLI로 텍스트만 받아 다른 도구에 붙여넣기
+
+```bash
+sp prompt sample 005930                   # 간단 분석 (한 줄 평가 요청)
+sp prompt valuation 005930                # 풀 밸류에이션 (Bull/Base/Bear)
+sp prompt valuation 005930 --save out.md  # 파일로 저장
+
+# 클립보드 복사
+sp prompt valuation 005930 | pbcopy           # macOS
+sp prompt valuation 005930 | Set-Clipboard    # Windows (PowerShell)
+sp prompt valuation 005930 | clip             # Windows (CMD)
+
+sp prompt list                            # 사용 가능한 프롬프트 + 옵션
+sp prompt trend --help                    # 명령어별 옵션
+```
+
+생성된 텍스트를 ChatGPT·Claude·Codex 등 원하는 LLM에 그대로 붙여넣어 분석받기. 
+
+---
+
+## 명령어 한눈에
+
+```
+sp --help                       # 전체 명령어
+sp db init                      # SQLite 초기화 (setup.sh가 해줌)
+
+sp fetch all <ticker>           # 한 종목의 가격·재무·공시·주식수 한 번에 (권장)
+sp fetch tickers                # KRX 전종목 마스터
+sp info <ticker>                # 캐시 상태
+
+sp analyze ratios <ticker>      # 마진/ROE/EPS/BPS
+sp analyze growth <ticker>      # 5년 매출/이익 + CAGR
+sp analyze trend <ticker>       # 추세 + Holy Grail (텍스트 출력)
+
+sp valuate multiples <ticker>   # PER/PBR/PSR + 5년 밴드
+sp valuate dcf <ticker> --sensitivity   # DCF + 민감도
+
+sp screen weekly                # 4주 정량 스크리닝 (KRX 자동)
+sp screen daily                 # 오늘 +2% 이상 종목
+
+sp prompt list                  # 등록된 프롬프트
+sp prompt <name> <ticker>       # 프롬프트 생성
+```
+
+---
+
+## 새 프롬프트 직접 만들기 (Python 안 써도 됨)
+
+`src/stockprompt/prompts/templates/내프롬프트.md.j2` 파일을 만들면 끝:
+
+```jinja
+---
+description: 내가 만든 분석 프롬프트
+needs: [ticker_meta, snapshot, ratios]
+options:
+  fs-div: { default: CFS, choices: [CFS, OFS] }
+---
+# {{ name }} ({{ ticker }}) 분석
+
+- 현재가: {{ snapshot.price|fmt_price }}
+- 시총: {{ snapshot.market_cap|fmt_num }}
+- PER: {{ snapshot.per|fmt_mult }}
+- ROE: {{ ratios.roe|fmt_pct }}
+
+이 종목을 한 문장으로 평가해주세요.
+```
+
+저장하는 순간 `sp prompt 내프롬프트 005930` 으로 동작합니다.
+
+**사용 가능한 데이터 (`needs:`에 넣을 수 있는 키)**:
+
+| 키 | 들어가는 변수 | 출처 |
+|---|---|---|
+| `ticker_meta` | `name`, `market`, `as_of` | 종목 마스터 |
+| `snapshot` | `snapshot.{price,market_cap,shares,per,pbr,psr,...}` | 현재가 + 멀티플 |
+| `ratios` | `ratios.{roe,roa,gross_margin,eps,bps,...}` | 재무비율 |
+| `growth` | `growth_rows` (연도별 매출·이익 리스트) | 5년 성장 |
+| `multiples_band` | `hist_multiples_rows` (연도별 PER/PBR/PSR) | 5년 멀티플 밴드 |
+| `dcf` | `dcf.{fair_price,upside,...}`, `sensitivity` | DCF + 민감도 |
+| `trend_report` | `report.{close,health,holy_grail,...}` | 추세 분석 |
+
+**사용 가능한 필터**:
+
+| 필터 | 입력 | 출력 |
+|---|---|---|
+| `\|fmt_num` | 큰 숫자 (원) | `1731.49조`, `15.0억`, `1,234` |
+| `\|fmt_pct` | 소수 비율 (0.1234) | `12.34%` |
+| `\|fmt_price` | 가격 (원) | `292,500원` |
+| `\|fmt_mult` | 배수 | `14.50x`, `-` |
+
+`sample.md.j2` 또는 `valuation.md.j2`를 복사해서 변형하는 게 가장 빠른 학습 방법.
+
+---
+
+## 트러블슈팅
+
+**`sp: command not found` 또는 `sp: 명령을 찾을 수 없음`** → 가상환경 활성화 안 됨. macOS는 `source .venv/bin/activate`, Windows는 `.\.venv\Scripts\Activate.ps1` 다시.
+
+**`KRX 로그인 실패`** → `.env`에 `KRX_ID`/`KRX_PW` 안 적었거나 비밀번호 틀림. 단일 종목 시계열만 쓸 거면 무시 가능.
+
+**`no FCF history for X`** → 그 종목 재무 데이터 안 받음. `sp fetch all X` 먼저.
+
+**`재무 데이터 2년 미만`** → `sp fetch all X` 했는데도 나오면 그 종목 상장한 지 얼마 안 됐을 가능성. `--history-years 2` 옵션 시도.
+
+**Python 3.13 외 다른 버전으로 설치됨** → `.venv` 폴더 지우고 setup 스크립트 다시.
+
+### Windows 전용
+
+**`이 시스템에서 스크립트를 실행할 수 없으므로...` (PowerShell)** → 실행 정책 차단. PowerShell을 **관리자 권한으로** 한 번만:
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+
+**`py: 명령을 찾을 수 없습니다`** → Python 설치 시 "Add Python to PATH" 체크 안 했음. Python 인스톨러 다시 받아서 같은 화면에서 체크 후 설치.
+
+**한글이 깨져서 보임 (CMD)** → CMD에서:
+```cmd
+chcp 65001
+```
+한 번 실행하면 UTF-8 모드. PowerShell은 기본 UTF-8이라 보통 문제없음.
+
+**`.\.venv\Scripts\Activate.ps1` 실행 안 됨** → 위 실행 정책 문제일 확률 큼. 같은 해결책.
+
+---
+
+## 수동 설치
+
+`setup.sh` / `setup.ps1` 안 쓰고 직접:
+
+**macOS / Linux**:
+```bash
+python3.13 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev,viz]"
+sp db init
+cp .env.example .env
+# .env 파일 편집
+```
+
+**Windows (PowerShell)**:
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[dev,viz]"
+sp db init
+Copy-Item .env.example .env
+notepad .env
+```
+
+---
+
+## 구조
+
+- `src/stockprompt/adapters/` — KRX(pykrx), DART(OpenDartReader) 래퍼
+- `src/stockprompt/storage/` — SQLite(메타·재무) + Parquet(시세 캐시)
+- `src/stockprompt/services/` — 데이터 수집, 비율 계산, DCF, 추세 분석
+- `src/stockprompt/prompts/` — 프롬프트 자동 등록 시스템
+  - `templates/*.md.j2` — 비개발자 친화 프롬프트 (이 폴더에 추가하면 자동으로 명령어 생성)
+  - `builders.py` — 데이터 빌더 카탈로그
+  - `registry.py` — 자동 discovery + Click 동적 등록
+- `tests/` — pytest
+
+---
+
+## 면책
+
+본 도구는 학습·연구 목적입니다. 생성된 프롬프트와 LLM 답변은 매수/매도 추천이 아니며, 투자 판단의 모든 책임은 사용자에게 있습니다.

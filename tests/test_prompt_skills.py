@@ -1,0 +1,167 @@
+"""skills.py 단위 테스트 — SKILL.md 생성/갱신/고아 정리.
+
+임시 디렉토리에서 동작하므로 실제 .claude/skills/ 는 건드리지 않음.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from stockprompt.prompts import registry, skills
+
+
+def _write_template(dir_: Path, name: str, content: str) -> Path:
+    p = dir_ / name
+    p.write_text(content, encoding="utf-8")
+    return p
+
+
+def _basic_template(triggers: list[str] | None = None) -> str:
+    trigger_lines = ""
+    if triggers is not None:
+        trigger_lines = "triggers:\n" + "\n".join(f'  - "{t}"' for t in triggers) + "\n"
+    return (
+        "---\n"
+        "description: 테스트 프롬프트\n"
+        f"{trigger_lines}"
+        "needs: [ticker_meta]\n"
+        "options:\n"
+        "  fs-div: { default: CFS, choices: [CFS, OFS] }\n"
+        "---\n"
+        "본문 {{ ticker }}\n"
+    )
+
+
+class TestRenderSkillMd:
+    def test_minimal(self, tmp_path: Path):
+        _write_template(tmp_path, "alpha.md.j2", _basic_template())
+        specs = registry.discover(tmp_path)
+        assert len(specs) == 1
+        md = skills.render_skill_md(specs[0])
+        assert "name: sp-alpha" in md
+        assert "테스트 프롬프트" in md
+        assert "sp prompt alpha <ticker>" in md
+        assert "--fs-div" in md
+        assert "기본 CFS" in md
+
+    def test_with_triggers(self, tmp_path: Path):
+        _write_template(tmp_path, "beta.md.j2",
+                        _basic_template(triggers=["삼성전자 분석", "<티커> 평가"]))
+        spec = registry.discover(tmp_path)[0]
+        md = skills.render_skill_md(spec)
+        # description에 트리거 합쳐짐
+        assert "트리거 예:" in md
+        assert "삼성전자 분석" in md
+        # 사용 예시 섹션
+        assert "사용 예시 (자연어)" in md
+
+    def test_no_options(self, tmp_path: Path):
+        _write_template(tmp_path, "gamma.md.j2",
+                        "---\n"
+                        "description: 옵션 없는 프롬프트\n"
+                        "needs: [ticker_meta]\n"
+                        "---\n"
+                        "본문\n")
+        spec = registry.discover(tmp_path)[0]
+        md = skills.render_skill_md(spec)
+        assert "(옵션 없음)" in md
+
+
+class TestSyncOne:
+    def test_creates_then_unchanged(self, tmp_path: Path):
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        skills_dir = tmp_path / "skills"
+        _write_template(template_dir, "alpha.md.j2", _basic_template())
+        spec = registry.discover(template_dir)[0]
+
+        assert skills.sync_one(spec, skills_dir) == "created"
+        assert (skills_dir / "sp-alpha" / "SKILL.md").exists()
+
+        # 두 번째 호출은 unchanged
+        assert skills.sync_one(spec, skills_dir) == "unchanged"
+
+    def test_updates_when_content_differs(self, tmp_path: Path):
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        skills_dir = tmp_path / "skills"
+        _write_template(template_dir, "alpha.md.j2", _basic_template())
+        spec = registry.discover(template_dir)[0]
+        skills.sync_one(spec, skills_dir)
+
+        # SKILL.md를 임의로 손상 → 다시 sync하면 updated
+        (skills_dir / "sp-alpha" / "SKILL.md").write_text("manual edit\n")
+        assert skills.sync_one(spec, skills_dir) == "updated"
+        assert "name: sp-alpha" in (skills_dir / "sp-alpha" / "SKILL.md").read_text()
+
+    def test_force_rewrites_even_when_same(self, tmp_path: Path):
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        skills_dir = tmp_path / "skills"
+        _write_template(template_dir, "alpha.md.j2", _basic_template())
+        spec = registry.discover(template_dir)[0]
+        skills.sync_one(spec, skills_dir)
+
+        assert skills.sync_one(spec, skills_dir, force=True) == "updated"
+
+
+class TestSyncAll:
+    def test_creates_skip_clean(self, tmp_path: Path):
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        skills_dir = tmp_path / "skills"
+        _write_template(template_dir, "alpha.md.j2", _basic_template())
+        _write_template(template_dir, "beta.md.j2", _basic_template())
+
+        rep = skills.sync_all(template_dir, skills_dir)
+        assert sorted(rep.created) == ["alpha", "beta"]
+        assert (skills_dir / "sp-alpha" / "SKILL.md").exists()
+        assert (skills_dir / "sp-beta" / "SKILL.md").exists()
+
+    def test_orphan_cleanup(self, tmp_path: Path):
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        skills_dir = tmp_path / "skills"
+        _write_template(template_dir, "alpha.md.j2", _basic_template())
+        _write_template(template_dir, "beta.md.j2", _basic_template())
+        skills.sync_all(template_dir, skills_dir)
+
+        # alpha 템플릿 제거 → 다음 sync 때 sp-alpha 폴더가 고아로 정리되어야
+        (template_dir / "alpha.md.j2").unlink()
+        rep = skills.sync_all(template_dir, skills_dir, clean=True)
+        assert "sp-alpha" in rep.removed
+        assert not (skills_dir / "sp-alpha").exists()
+        assert (skills_dir / "sp-beta").exists()
+
+    def test_preserves_non_sp_skills(self, tmp_path: Path):
+        """sp- prefix 없는 기존 skill 폴더는 절대 손대지 않아야."""
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        skills_dir = tmp_path / "skills"
+        (skills_dir / "weekly-screening").mkdir(parents=True)
+        (skills_dir / "weekly-screening" / "SKILL.md").write_text("legacy\n")
+
+        _write_template(template_dir, "alpha.md.j2", _basic_template())
+        skills.sync_all(template_dir, skills_dir, clean=True)
+
+        # 기존 skill 그대로
+        assert (skills_dir / "weekly-screening" / "SKILL.md").read_text() == "legacy\n"
+
+    def test_clean_orphans_only_sp_prefix(self, tmp_path: Path):
+        skills_dir = tmp_path / "skills"
+        (skills_dir / "sp-foo").mkdir(parents=True)
+        (skills_dir / "legacy-bar").mkdir(parents=True)
+
+        removed = skills.clean_orphans(skills_dir, valid_names=set())
+        assert removed == ["sp-foo"]
+        assert not (skills_dir / "sp-foo").exists()
+        assert (skills_dir / "legacy-bar").exists()
+
+
+class TestListManaged:
+    def test_filters_by_prefix(self, tmp_path: Path):
+        (tmp_path / "sp-foo").mkdir()
+        (tmp_path / "sp-bar").mkdir()
+        (tmp_path / "other").mkdir()
+        names = [p.name for p in skills.list_managed(tmp_path)]
+        assert names == ["sp-bar", "sp-foo"]

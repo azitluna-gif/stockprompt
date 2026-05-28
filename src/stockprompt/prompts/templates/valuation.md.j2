@@ -1,0 +1,150 @@
+---
+description: 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
+triggers:
+  - "<종목명/티커> 밸류에이션"
+  - "<종목명/티커> 적정주가"
+  - "<종목명/티커> Bull Base Bear 분석"
+  - "<종목명/티커> 목표주가"
+needs: [ticker_meta, snapshot, ratios, growth, multiples_band, dcf]
+options:
+  fs-div: { default: CFS, choices: [CFS, OFS], help: "재무제표 구분 (연결/별도)" }
+  year: { type: int, help: "기준 사업연도 (default: 가장 최근)" }
+  wacc: { default: 0.09, type: float, help: "WACC" }
+  g: { default: 0.02, type: float, help: "영구성장률 (terminal growth)" }
+  projection-growth: { type: float, help: "projection growth (생략시 CAGR에서 자동)" }
+  projection-years: { default: 5, type: int }
+  history-years: { default: 5, type: int }
+  no-sensitivity: { flag: true, help: "WACC×g 민감도 표 생략" }
+---
+{% import '_macros.j2' as m -%}
+당신은 한국 주식 미래가치 밸류에이션 분석가입니다. 아래 사실 자료를 바탕으로 **향후 2-3년 시야**의 적정주가를 Bull / Base / Bear 3 시나리오로 산출하세요. 과거 회고는 최소화하고 미래 EPS·매출·이익 전망에 집중합니다.
+
+# 분석 대상
+
+- 종목: **{{ name }}** ({{ ticker }}) · {{ market }}
+- 기준일: {{ as_of }}
+- 보고서 통화: 원(KRW)
+
+# 1. 회사 스냅샷
+
+| 항목 | 값 |
+|---|---|
+| 현재가 | {{ snapshot.price|fmt_price }} ({{ snapshot.as_of }} 종가) |
+| 시가총액 | {{ snapshot.market_cap|fmt_num }} |
+| 발행주식수 | {{ snapshot.shares|fmt_num }} |
+| 기준 사업연도 | FY{{ snapshot.bsns_year }} |
+| 매출 | {{ m.money_or_dash(snapshot.revenue) }} |
+| 영업이익 | {{ m.money_or_dash(snapshot.operating_income) }} |
+| 순이익 | {{ m.money_or_dash(snapshot.net_income) }} |
+| 자본총계 | {{ m.money_or_dash(snapshot.equity) }} |
+| 순차입금 (proxy) | {{ m.money_or_dash(snapshot.net_debt) }} |
+
+# 2. 재무 비율 (FY{{ ratios.bsns_year }})
+
+| 지표 | 값 |
+|---|---|
+| 매출총이익률 | {{ ratios.gross_margin|fmt_pct }} |
+| 영업이익률 | {{ ratios.operating_margin|fmt_pct }} |
+| 순이익률 | {{ ratios.net_margin|fmt_pct }} |
+| ROA | {{ ratios.roa|fmt_pct }} |
+| ROE | {{ ratios.roe|fmt_pct }} |
+| 부채비율 (L/E) | {{ ratios.debt_ratio|fmt_pct }} |
+| 자기자본비율 | {{ ratios.equity_ratio|fmt_pct }} |
+| 유동비율 | {{ ratios.current_ratio|fmt_pct }} |
+| CFO/NI (이익의 질) | {% if ratios.cfo_to_ni is not none %}{{ '%.2f' % ratios.cfo_to_ni }}{% else %}-{% endif %} |
+| EPS | {{ ratios.eps|fmt_price }} |
+| BPS | {{ ratios.bps|fmt_price }} |
+
+# 3. 성장 추이 (CFS · 연결 · 단위 원)
+
+| 연도 | 매출 | 영업이익 | 순이익 | 매출 YoY | OP YoY | NI YoY |
+|---|---|---|---|---|---|---|
+{% for row in growth_rows -%}
+| {{ row.year }} | {{ m.money_or_dash(row.revenue) }} | {{ m.money_or_dash(row.operating_income) }} | {{ m.money_or_dash(row.net_income) }} | {{ row.revenue_yoy|fmt_pct }} | {{ row.op_yoy|fmt_pct }} | {{ row.ni_yoy|fmt_pct }} |
+{% endfor %}
+
+# 4. 멀티플 현황 & 히스토리컬 밴드
+
+**현재 멀티플** (가격 {{ snapshot.as_of }} 기준 · FY{{ snapshot.bsns_year }} 재무 기반)
+
+| 지표 | 배수 |
+|---|---|
+| PER | {{ snapshot.per|fmt_mult }} |
+| PBR | {{ snapshot.pbr|fmt_mult }} |
+| PSR | {{ snapshot.psr|fmt_mult }} |
+| EV/EBIT | {{ snapshot.ev_ebit|fmt_mult }} |
+
+**연말 멀티플 밴드** (각 연도 마지막 거래일 종가 기준)
+
+| 연도 | 종가 | 시총 | PER | PBR | PSR |
+|---|---|---|---|---|---|
+{% for row in hist_multiples_rows -%}
+| {{ row.year }} | {{ row.price|fmt_price }} | {{ row.market_cap|fmt_num }} | {{ row.per|fmt_mult }} | {{ row.pbr|fmt_mult }} | {{ row.psr|fmt_mult }} |
+{% endfor %}
+
+# 5. DCF 결과 (참고용)
+
+> ⚠️ 본 DCF는 단순 2-stage 모델이며 다음 근사를 사용함:
+> - FCF ≈ CFO + CFI (자본투자 별도 분리 안 함)
+> - Net debt ≈ total_liabilities − cash (이자부부채만 분리 안 함)
+> - Terminal: Gordon growth on year-N FCF
+
+| 항목 | 값 |
+|---|---|
+| Base FCF (최근 3년 평균) | {{ dcf.base_fcf|fmt_num }} |
+| WACC | {{ dcf.inputs.wacc|fmt_pct }} |
+| 영구성장률 (g) | {{ dcf.inputs.terminal_growth|fmt_pct }} |
+| projection growth | {{ dcf.inputs.projection_growth|fmt_pct }} |
+| projection years | {{ dcf.inputs.projection_years }} |
+| Enterprise Value | {{ dcf.enterprise_value|fmt_num }} |
+| Terminal PV 비중 | {{ terminal_pv_share|fmt_pct }} |
+| Net debt | {{ dcf.net_debt|fmt_num }} |
+| Equity Value | {{ dcf.equity_value|fmt_num }} |
+| **DCF 적정가** | **{{ dcf.fair_price|fmt_price }}** |
+| 현재가 | {{ dcf.current_price|fmt_price }} |
+| Upside | {{ dcf.upside|fmt_pct }} |
+
+{% if sensitivity %}
+**민감도 (적정가)** — WACC × terminal g
+
+| | {% for h in sensitivity.col_headers %}{{ h }} | {% endfor %}
+|---|{% for _ in sensitivity.col_headers %}---|{% endfor %}
+{% for row in sensitivity.rows -%}
+| {{ row.row_label }} | {% for c in row.cells %}{{ c|fmt_price }} | {% endfor %}
+{% endfor %}
+{% endif %}
+
+# 6. 분석 요청
+
+위 사실 자료를 바탕으로 다음을 산출하세요:
+
+## A. Bull / Base / Bear 3 시나리오 (향후 2-3년)
+
+각 시나리오에 대해:
+1. **거시·산업 가정** — 2-3 bullets (수요·공급·정책·환율 등 핵심 동인만)
+2. **회사 가정** — 매출 성장률, 영업이익률 변화, 순이익 추정 (FY+1, FY+2)
+3. **FY+2 EPS 추정**
+4. **적정 PER** — 글로벌 peer·역사 평균·성장률 감안 (왜 그 배수인지 한 줄 근거)
+5. **목표주가 = 추정 EPS × 적정 PER**
+
+## B. 종합 판단
+
+| 시나리오 | FY+2 EPS | 적정 PER | 목표주가 | vs 현재가 |
+|---|---|---|---|---|
+| Bull | | | | |
+| Base | | | | |
+| Bear | | | | |
+
+- **최종 의견**: (1) 현 주가의 시장 함의는 어느 시나리오에 가까운가? (2) 가장 큰 상방/하방 리스크는?
+- **합리적 매수 구간**: 원 ~ 원 (Bear 시나리오와 Base 사이)
+
+## C. 체크포인트 (향후 모니터링할 지표)
+
+- 가장 중요한 분기별 KPI 3-5개
+
+# 출력 규칙
+
+- 한국어 Markdown으로 작성
+- 표는 위에 정의한 Markdown 표 형식 그대로 사용
+- 가정의 근거가 약하거나 자료에 없으면 "(추정)"이라고 명시
+- "추천", "매수/매도" 등 투자권유 표현 금지 — "관찰", "주의", "함의" 등 분석적 어휘 사용
