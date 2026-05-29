@@ -267,6 +267,79 @@ cd stockprompt
 
 ---
 
+## 노션 백업 설정 (선택)
+
+분석 결과를 노션 페이지로 자동 저장할 수 있어요. **Claude Code 구독 안에서 동작하므로 API 비용 0원**. 친구별로 각자 노션 계정에 자기 토큰을 연결합니다 (저장소엔 토큰 commit 안 됨).
+
+자연어 예시:
+```
+> 삼성전자 한 줄 평가
+> 이거 노션에 저장해줘
+
+> 삼성전기 밸류에이션 분석하고 노션에 저장해줘
+```
+
+### 1회 설정 (약 5분, OS 무관)
+
+**1) Notion integration 생성 + 토큰 발급**
+
+https://www.notion.so/my-integrations → **+ New integration** → "stockprompt" 같은 이름 → 워크스페이스 선택 → 저장. **Internal Integration Secret** 복사 (한 번만 표시되니 안전한 곳에).
+
+**2) 노션에서 저장용 페이지 생성 + integration 연결**
+
+노션에서 "stockprompt 분석" 같은 페이지 만들기 → 우측 상단 `...` → **Connections → Add connections** → 위에서 만든 integration 선택 → Confirm.
+
+→ 이렇게 해야 integration이 그 페이지(와 자식 페이지)에 쓰기 권한을 갖습니다. 연결 안 하면 토큰이 있어도 "권한 없음" 에러.
+
+**3) Claude Code에 Notion MCP 추가**
+
+터미널 한 줄:
+```bash
+claude mcp add notion --env NOTION_TOKEN=secret_xxx -- npx -y @notionhq/notion-mcp-server
+```
+
+→ `secret_xxx` 부분에 1단계에서 복사한 토큰 붙여넣기. `~/.config/claude/` 등 사용자별 설정에 저장됩니다 (저장소엔 안 들어감).
+
+**4) (선택) 부모 페이지 ID `.env`에 입력**
+
+매번 노션을 검색해서 부모 페이지 찾는 게 번거로우면 `.env`에 ID 박아두기:
+
+```bash
+# .env
+NOTION_PARENT_PAGE_ID=abc123def456...
+```
+
+ID는 노션 페이지 URL의 마지막 hash (예: `https://www.notion.so/elby/stockprompt-abc123def456...` 에서 `abc123def456...` 부분).
+
+미설정 시: skill이 매번 "stockprompt" 키워드로 노션 검색해서 후보 페이지 보여주거나 ID 묻습니다.
+
+### 동작 확인
+
+Claude Code 재시작 후 stockprompt/ 폴더에서:
+```
+> 삼성전자 한 줄 평가하고 노션에 저장해줘
+```
+
+성공하면 분석 + 노션 URL을 같이 응답으로 받습니다.
+
+### 트러블슈팅
+
+| 증상 | 원인 / 해결 |
+|---|---|
+| "Notion MCP 설정 가이드..." 메시지가 나옴 | MCP 등록이 안 됨. 3단계 명령 재실행 후 Claude Code 재시작 |
+| `Permission denied` 또는 `Unauthorized` | 2단계 페이지 connection 빠짐. 노션 페이지에서 integration 다시 추가 |
+| `Invalid token` | 토큰 오타 또는 만료. 1단계에서 새 토큰 발급 후 MCP 재등록 |
+| 한 번 저장 후 다음번에 다른 페이지에 저장됨 | `.env`의 `NOTION_PARENT_PAGE_ID`가 비어있어 매번 검색. 4단계로 ID 박아두기 |
+| MCP 도구는 보이지만 페이지가 안 만들어짐 | 부모 페이지에 integration 연결됐는지·페이지가 삭제되지 않았는지 확인 |
+
+### 안전 가이드
+
+- **NOTION_TOKEN 절대 git commit 금지**. `.env` 자체가 `.gitignore` 처리되어 있지만, 실수로 다른 파일에 노출시키지 말 것.
+- 토큰 노출되면 즉시 노션 integration 페이지에서 revoke 후 새 토큰 발급.
+- integration은 워크스페이스 전체 접근이 아닌 **연결된 페이지만** 접근합니다 (Notion API 정책).
+
+---
+
 ## 새 프롬프트 직접 만들기 (Python 안 써도 됨)
 
 `src/stockprompt/prompts/templates/내프롬프트.md.j2` 파일을 만들면 끝:
