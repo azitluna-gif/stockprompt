@@ -1,0 +1,139 @@
+# stockprompt 빠른 시작 — Windows 🪟
+
+완전 처음이라도 따라하면 됩니다. 약 40분.
+
+---
+
+## 1️⃣ Python 3.13 설치
+
+1. https://www.python.org/downloads/ 접속
+2. 노란 "Download Python 3.13.x" 버튼 클릭
+3. 받은 인스톨러 실행
+4. ⚠️ **반드시 "Add Python to PATH" 체크박스 클릭** (제일 중요!)
+5. "Install Now" 클릭
+
+---
+
+## 2️⃣ Git 설치
+
+1. https://git-scm.com/download/win 접속 → 자동 다운로드
+2. 인스톨러 실행 → 다음 다음 다음... 기본값으로 계속 클릭 → 완료
+
+---
+
+## 3️⃣ Node.js 설치 (Claude Code 용)
+
+1. https://nodejs.org 접속
+2. 왼쪽 초록 "LTS" 버튼 클릭 → 다운로드
+3. 인스톨러 실행 → 다음 다음... 완료
+
+---
+
+## 4️⃣ PowerShell 열기
+
+`Win + R` → `powershell` 입력 → Enter
+
+파란 창이 뜨면 OK.
+
+---
+
+## 5️⃣ PowerShell 실행 정책 풀기 (한 번만)
+
+다음 한 줄 복사 → 붙여넣기 → Enter:
+
+```
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+
+"Y" 누르고 Enter.
+
+---
+
+## 6️⃣ Claude Code CLI 설치
+
+```
+npm install -g @anthropic-ai/claude-code
+```
+
+설치 끝나면 로그인 (Claude Pro/Max 구독 계정으로):
+
+```
+claude
+```
+
+브라우저 자동으로 열려서 로그인. 끝나면 `Ctrl + C`로 종료.
+
+---
+
+## 7️⃣ stockprompt 받기
+
+```
+cd ~
+git clone https://github.com/logicalbeat/stockprompt.git
+cd stockprompt
+.\setup.ps1
+```
+
+5분 정도 걸려요. 끝나면 "설치 완료!" 메시지.
+
+---
+
+## 8️⃣ DART API 키 발급 (무료, 필수)
+
+1. https://opendart.fss.or.kr/ 접속 → 회원가입
+2. 로그인 → "인증키 신청/관리" → 신청 → 즉시 발급
+3. 발급된 키 복사
+
+PowerShell에서:
+
+```
+notepad .env
+```
+
+메모장 열리면 `DART_API_KEY=` 뒤에 키 붙여넣기 → `Ctrl + S` → 메모장 닫기
+
+(선택) KRX 회원가입 https://global.krx.co.kr/ 하고 `KRX_ID`, `KRX_PW`도 입력 — 시장 전체 스크리닝 쓸 거면 필요. 단일 종목 분석만 할 거면 안 해도 됨.
+
+---
+
+## 9️⃣ 첫 분석 실행
+
+```
+.\.venv\Scripts\Activate.ps1
+claude
+```
+
+Claude Code가 뜨면 자연어로:
+
+```
+> 삼성전자 한 줄 평가
+> 삼성전자 밸류에이션
+> SK하이닉스 추세 분석
+```
+
+처음 한 번은 데이터 받느라 1-2분 걸리고, 이후엔 즉시 동작.
+
+---
+
+## 다음에 다시 쓸 때
+
+PowerShell 열고:
+
+```
+cd ~\stockprompt
+.\.venv\Scripts\Activate.ps1
+claude
+```
+
+이 3줄이면 끝.
+
+---
+
+## 막히면
+
+| 증상 | 해결 |
+|---|---|
+| `python: 명령을 찾을 수 없음` | 1️⃣단계에서 "Add to PATH" 체크 안 함. Python 재설치 |
+| `이 시스템에서 스크립트를 실행할 수 없음` | 5️⃣단계 다시 실행 |
+| 한글이 깨져 보임 (CMD) | `chcp 65001` 입력 후 다시 |
+| 그 외 | README.md 트러블슈팅 섹션 또는 카톡으로 물어보세요 😊 |
