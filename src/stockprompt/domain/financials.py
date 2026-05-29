@@ -25,22 +25,22 @@ CANONICAL: dict[str, dict] = {
         "names": ["매출액", "수익(매출액)", "영업수익", "수익"],
     },
     "cost_of_sales": {
-        "sj": ("IS",),
+        "sj": ("IS", "CIS"),
         "ids": ["ifrs-full_CostOfSales"],
         "names": ["매출원가"],
     },
     "gross_profit": {
-        "sj": ("IS",),
+        "sj": ("IS", "CIS"),
         "ids": ["ifrs-full_GrossProfit"],
         "names": ["매출총이익", "매출총이익(손실)"],
     },
     "operating_income": {
-        "sj": ("IS",),
+        "sj": ("IS", "CIS"),
         "ids": ["dart_OperatingIncomeLoss", "ifrs-full_OperatingIncomeLoss"],
         "names": ["영업이익", "영업이익(손실)"],
     },
     "pretax_income": {
-        "sj": ("IS",),
+        "sj": ("IS", "CIS"),
         "ids": ["ifrs-full_ProfitLossBeforeTax"],
         "names": ["법인세비용차감전순이익", "법인세비용차감전순이익(손실)"],
     },
