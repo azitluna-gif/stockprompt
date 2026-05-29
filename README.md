@@ -340,6 +340,62 @@ Claude Code 재시작 후 stockprompt/ 폴더에서:
 
 ---
 
+## 다른 CLI에서 사용 (Codex / Cursor / Aider / OpenCode)
+
+stockprompt는 Claude Code뿐 아니라 **AGENTS.md 표준을 따르는 모든 CLI에서 자연어로 동작**합니다. `sp skill sync` 실행 시 프로젝트 루트에 `AGENTS.md`가 자동 생성되어 다른 도구들이 컨텍스트로 사용합니다.
+
+### 어떻게 동작?
+
+- **Claude Code**: `.claude/skills/sp-*/SKILL.md`로 구조적 매칭 (정확도 ~100%)
+- **Codex / Cursor / Aider / OpenCode**: `AGENTS.md` 컨텍스트 기반 LLM 추론 매칭 (정확도 ~95%)
+
+| 도구 | 인식 파일 | 자연어 매칭 |
+|---|---|---|
+| Claude Code | `.claude/skills/*/SKILL.md` | 구조적 (skill 단위) |
+| Codex CLI | `AGENTS.md` | 모델이 컨텍스트에서 추론 |
+| Cursor | `AGENTS.md` 또는 `.cursorrules` | 모델이 추론 |
+| Aider | `AGENTS.md` 또는 `CONVENTIONS.md` | 모델이 추론 |
+| OpenCode | `AGENTS.md` | 모델이 추론 |
+| Gemini CLI | `GEMINI.md` (수동 복사 필요) | 모델이 추론 |
+| ChatGPT 웹 | 사용자가 AGENTS.md를 Custom Instructions에 붙여넣기 | 모델이 추론 |
+
+### Codex CLI 예시
+
+```bash
+cd ~/projects/stockprompt
+codex
+> 삼성전자 한 줄 평가
+```
+
+→ Codex가 AGENTS.md를 읽고 "한 줄 평가" 패턴 매칭 → Bash로 `sp prompt sample 005930` 실행 → 받은 텍스트로 분석 응답.
+
+### Cursor 사용 예시
+
+Cursor를 stockprompt 폴더에서 열고 채팅창에:
+```
+삼성전기 밸류에이션 분석해줘
+```
+
+→ Cursor가 AGENTS.md 컨텍스트로 적절한 sp 명령 호출.
+
+### 한계
+
+- 프롬프트가 30개 이상으로 늘어나면 AGENTS.md가 길어져 토큰 비용 증가
+- 트리거가 모호한 경우 (예: "삼성전자 봐줘") Claude Code보다 매칭이 흐릴 수 있음
+- 모델이 가끔 명령 실행 없이 자기 지식으로 답할 수 있음 → "꼭 `sp prompt`를 사용해서" 같이 명시적으로 요청하면 해결
+
+### AGENTS.md 갱신
+
+새 프롬프트 추가 후:
+```bash
+sp skill sync                  # SKILL.md + AGENTS.md 둘 다 갱신
+sp skill sync --skip-agents    # AGENTS.md 갱신 건너뜀
+```
+
+AGENTS.md의 stockprompt 섹션은 marker 사이만 자동 교체되므로, 다른 도구나 친구가 AGENTS.md에 손글씨 내용을 추가해도 보존됩니다.
+
+---
+
 ## 새 프롬프트 직접 만들기 (Python 안 써도 됨)
 
 `src/stockprompt/prompts/templates/내프롬프트.md.j2` 파일을 만들면 끝:

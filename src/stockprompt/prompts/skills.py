@@ -20,7 +20,14 @@ from stockprompt.prompts import registry
 
 
 SP_PREFIX = "sp-"
-PROJECT_SKILLS_DIR = Path(__file__).parent.parent.parent.parent / ".claude" / "skills"
+PROJECT_ROOT = Path(__file__).parent.parent.parent.parent
+PROJECT_SKILLS_DIR = PROJECT_ROOT / ".claude" / "skills"
+PROJECT_AGENTS_MD = PROJECT_ROOT / "AGENTS.md"
+
+# AGENTS.md 내 우리 섹션을 idempotent하게 교체하기 위한 마커.
+# 이 두 줄 사이의 내용은 sp skill sync 실행마다 갱신된다.
+AGENTS_MARKER_START = "<!-- BEGIN stockprompt:auto-generated (do not edit between markers) -->"
+AGENTS_MARKER_END = "<!-- END stockprompt:auto-generated -->"
 
 
 SKILL_TEMPLATE = """---
@@ -64,6 +71,7 @@ class SyncReport:
     updated: list[str] = field(default_factory=list)   # mtime 변화로 갱신된
     unchanged: list[str] = field(default_factory=list) # mtime 동일이라 skip
     removed: list[str] = field(default_factory=list)   # 고아 정리됨
+    agents_md: str = "skipped"                          # 'created' | 'updated' | 'unchanged' | 'skipped'
 
 
 def _render_options_block(options: dict) -> str:
@@ -173,20 +181,25 @@ def clean_orphans(skills_dir: Path, valid_names: set[str]) -> list[str]:
 def sync_all(
     template_dir: Path | None = None,
     skills_dir: Path | None = None,
+    agents_md: Path | None = None,
     *,
     force: bool = False,
     clean: bool = True,
+    skip_agents: bool = False,
 ) -> SyncReport:
-    """모든 PromptSpec → SKILL.md.
+    """모든 PromptSpec → SKILL.md (+ AGENTS.md).
 
     Args:
         template_dir: 기본은 registry.TEMPLATE_DIR
         skills_dir: 기본은 프로젝트의 .claude/skills/
+        agents_md: 기본은 프로젝트 루트의 AGENTS.md
         force: mtime 무시하고 전부 다시 씀
         clean: True면 고아 sp-* 폴더 삭제
+        skip_agents: True면 AGENTS.md 갱신 건너뜀
     """
     template_dir = template_dir or registry.TEMPLATE_DIR
     skills_dir = skills_dir or PROJECT_SKILLS_DIR
+    agents_md = agents_md or PROJECT_AGENTS_MD
 
     specs = registry.discover(template_dir)
 
@@ -199,4 +212,129 @@ def sync_all(
         valid = {s.name for s in specs}
         report.removed = clean_orphans(skills_dir, valid)
 
+    if not skip_agents:
+        report.agents_md = sync_agents_md(specs, agents_md, force=force)
+
     return report
+
+
+# ---------- AGENTS.md (Codex / Cursor / Aider / OpenCode 공용) ----------
+
+AGENTS_INTRO = """## stockprompt: 한국 주식 분석 워크플로
+
+이 프로젝트는 KRX/DART 데이터를 LLM 분석 프롬프트로 변환하는 한국 주식 툴킷입니다.
+사용자가 아래 자연어 패턴으로 요청하면, 해당 `sp prompt` 명령을 Bash로 실행해
+받은 마크다운 텍스트를 분석 입력으로 사용하세요.
+
+**핵심 원칙**:
+- `sp prompt <name> <ticker>`는 LLM 호출 0건 — 데이터를 주입한 프롬프트 텍스트만 stdout으로 출력합니다.
+- 데이터 캐시가 없으면 1-2분간 자동으로 KRX/DART에서 받아옵니다 (stderr에 진행 메시지).
+- 출력의 "## 요청" 또는 "# 분석 요청" 섹션의 지시에 따라 한국어 마크다운으로 응답하세요.
+- 매수/매도 추천이 아닌 분석 표현으로 답변합니다 ("관찰", "주의", "함의" 등).
+
+**사용 가능한 분석**:
+"""
+
+AGENTS_PER_PROMPT = """
+### {title}
+- **자연어 트리거**: {triggers_inline}
+- **명령**: `sp prompt {name} <ticker>{example_opts}`{options_block}
+- **동작**: stdout으로 받은 프롬프트의 분석 요청 섹션에 따라 응답.
+"""
+
+AGENTS_OUTRO = """
+
+**추가 명령**:
+- `sp prompt list` — 등록된 모든 프롬프트 표
+- `sp prompt <name> --help` — 명령별 옵션 안내
+- `sp fetch all <ticker>` — 종목 데이터 미리 받기 (선택, 자동 페치되긴 함)
+- `sp info <ticker>` — 캐시 상태 확인
+- `sp skill sync` — 새 프롬프트 추가 후 이 AGENTS.md 갱신
+
+**비용 구조**: `sp prompt`는 텍스트 생성기일 뿐 LLM 호출 없음. 분석은 사용자가 어느 LLM (Codex/Claude/GPT 등)에 보내느냐에 따라 비용 결정.
+"""
+
+
+def _agents_triggers_inline(spec: registry.PromptSpec) -> str:
+    if not spec.triggers:
+        return f'"<티커> {spec.name}"'
+    return ", ".join(f'"{t}"' for t in spec.triggers)
+
+
+def _agents_options_block(spec: registry.PromptSpec) -> str:
+    """AGENTS.md용 옵션 요약 — 한 줄 간결하게."""
+    if not spec.options:
+        return ""
+    bits = []
+    for opt_name, opt_spec in spec.options.items():
+        if not isinstance(opt_spec, dict):
+            continue
+        default = opt_spec.get("default")
+        if default is not None:
+            bits.append(f"`--{opt_name}` (기본 {default})")
+        else:
+            bits.append(f"`--{opt_name}`")
+    if not bits:
+        return ""
+    return f"\n- **옵션**: {', '.join(bits)}"
+
+
+def render_agents_section(specs: list[registry.PromptSpec]) -> str:
+    """PromptSpec 리스트 → AGENTS.md 내 stockprompt 섹션 (markers 포함)."""
+    parts = [AGENTS_MARKER_START, "", AGENTS_INTRO]
+    for spec in specs:
+        title = spec.description or spec.name
+        parts.append(
+            AGENTS_PER_PROMPT.format(
+                title=title,
+                name=spec.name,
+                triggers_inline=_agents_triggers_inline(spec),
+                example_opts=_example_opts(spec.options),
+                options_block=_agents_options_block(spec),
+            )
+        )
+    parts.append(AGENTS_OUTRO)
+    parts.append(AGENTS_MARKER_END)
+    return "\n".join(parts)
+
+
+def sync_agents_md(
+    specs: list[registry.PromptSpec],
+    agents_path: Path,
+    *,
+    force: bool = False,
+) -> str:
+    """AGENTS.md를 만들거나 우리 섹션만 교체. 반환: 'created' | 'updated' | 'unchanged'.
+
+    기존 AGENTS.md에 marker 사이의 내용만 새 섹션으로 교체.
+    marker 없으면 파일 끝에 append.
+    파일 자체가 없으면 새로 생성.
+    """
+    new_section = render_agents_section(specs)
+
+    if not agents_path.exists():
+        agents_path.write_text(new_section + "\n", encoding="utf-8")
+        return "created"
+
+    existing = agents_path.read_text(encoding="utf-8")
+
+    if AGENTS_MARKER_START in existing and AGENTS_MARKER_END in existing:
+        # 마커 사이만 교체. before가 비면 prefix 없이 신규생성과 동일 형식 유지.
+        before, _rest = existing.split(AGENTS_MARKER_START, 1)
+        _old_section, after = _rest.split(AGENTS_MARKER_END, 1)
+        before_trimmed = before.rstrip()
+        if before_trimmed:
+            merged = before_trimmed + "\n\n" + new_section + after
+        else:
+            merged = new_section + after
+        if not force and merged == existing:
+            return "unchanged"
+        agents_path.write_text(merged, encoding="utf-8")
+        return "updated"
+
+    # 마커 없음 — append
+    appended = existing.rstrip() + "\n\n" + new_section + "\n"
+    if not force and appended == existing:
+        return "unchanged"
+    agents_path.write_text(appended, encoding="utf-8")
+    return "updated"

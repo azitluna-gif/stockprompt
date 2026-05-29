@@ -165,3 +165,89 @@ class TestListManaged:
         (tmp_path / "other").mkdir()
         names = [p.name for p in skills.list_managed(tmp_path)]
         assert names == ["sp-bar", "sp-foo"]
+
+
+class TestAgentsMd:
+    def test_creates_new_file(self, tmp_path: Path):
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        agents_path = tmp_path / "AGENTS.md"
+        _write_template(template_dir, "alpha.md.j2",
+                        _basic_template(triggers=["<티커> 알파"]))
+        specs = registry.discover(template_dir)
+
+        result = skills.sync_agents_md(specs, agents_path)
+        assert result == "created"
+        body = agents_path.read_text()
+        assert skills.AGENTS_MARKER_START in body
+        assert skills.AGENTS_MARKER_END in body
+        assert "sp prompt alpha <ticker>" in body
+        assert "<티커> 알파" in body
+
+    def test_replaces_between_markers(self, tmp_path: Path):
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        agents_path = tmp_path / "AGENTS.md"
+        # 기존 AGENTS.md에 사람이 쓴 내용 + 우리 섹션
+        agents_path.write_text(
+            "# My project notes\n\n사람이 쓴 내용\n\n"
+            + skills.AGENTS_MARKER_START + "\n"
+            + "OLD AUTO CONTENT\n"
+            + skills.AGENTS_MARKER_END + "\n"
+            + "\n## 그 외 사람이 쓴 섹션\n"
+        )
+        _write_template(template_dir, "alpha.md.j2",
+                        _basic_template(triggers=["<티커> 알파"]))
+        specs = registry.discover(template_dir)
+        result = skills.sync_agents_md(specs, agents_path)
+        assert result == "updated"
+        body = agents_path.read_text()
+        # 사람이 쓴 부분 보존
+        assert "사람이 쓴 내용" in body
+        assert "그 외 사람이 쓴 섹션" in body
+        # 우리 섹션 교체
+        assert "OLD AUTO CONTENT" not in body
+        assert "sp prompt alpha <ticker>" in body
+
+    def test_appends_when_no_markers(self, tmp_path: Path):
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        agents_path = tmp_path / "AGENTS.md"
+        agents_path.write_text("# Existing project AGENTS\n\n프로젝트 노트\n")
+        _write_template(template_dir, "alpha.md.j2", _basic_template())
+        specs = registry.discover(template_dir)
+        result = skills.sync_agents_md(specs, agents_path)
+        assert result == "updated"
+        body = agents_path.read_text()
+        assert "프로젝트 노트" in body  # 기존 내용 보존
+        assert skills.AGENTS_MARKER_START in body  # 우리 섹션 append
+
+    def test_unchanged_when_identical(self, tmp_path: Path):
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        agents_path = tmp_path / "AGENTS.md"
+        _write_template(template_dir, "alpha.md.j2", _basic_template())
+        specs = registry.discover(template_dir)
+        skills.sync_agents_md(specs, agents_path)
+        # 두 번째 호출은 unchanged
+        assert skills.sync_agents_md(specs, agents_path) == "unchanged"
+
+    def test_sync_all_handles_agents_md(self, tmp_path: Path):
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        skills_dir = tmp_path / "skills"
+        agents_path = tmp_path / "AGENTS.md"
+        _write_template(template_dir, "alpha.md.j2", _basic_template())
+        rep = skills.sync_all(template_dir, skills_dir, agents_path)
+        assert rep.agents_md == "created"
+        assert agents_path.exists()
+
+    def test_skip_agents_flag(self, tmp_path: Path):
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        skills_dir = tmp_path / "skills"
+        agents_path = tmp_path / "AGENTS.md"
+        _write_template(template_dir, "alpha.md.j2", _basic_template())
+        rep = skills.sync_all(template_dir, skills_dir, agents_path, skip_agents=True)
+        assert rep.agents_md == "skipped"
+        assert not agents_path.exists()

@@ -547,11 +547,16 @@ def skill() -> None:
 @skill.command("sync")
 @click.option("--force", is_flag=True, help="mtime/내용 비교 무시하고 전부 재생성")
 @click.option("--no-clean", is_flag=True, help="템플릿이 사라진 sp-* 폴더를 정리하지 않음")
-def skill_sync(force: bool, no_clean: bool) -> None:
-    """모든 프롬프트 → SKILL.md 동기화. 친구가 자연어로 호출 가능하게 만듦."""
+@click.option("--skip-agents", is_flag=True, help="AGENTS.md 갱신 건너뜀 (Codex/Cursor 호환 파일)")
+def skill_sync(force: bool, no_clean: bool, skip_agents: bool) -> None:
+    """프롬프트 → SKILL.md + AGENTS.md 동기화.
+
+    SKILL.md는 Claude Code의 skill 시스템(자연어 자동 매칭)에 등록.
+    AGENTS.md는 Codex/Cursor/Aider 등 다른 CLI가 컨텍스트로 사용.
+    """
     from stockprompt.prompts import skills
 
-    rep = skills.sync_all(force=force, clean=not no_clean)
+    rep = skills.sync_all(force=force, clean=not no_clean, skip_agents=skip_agents)
     parts = []
     if rep.created:   parts.append(f"신규 {len(rep.created)}개")
     if rep.updated:   parts.append(f"갱신 {len(rep.updated)}개")
@@ -565,6 +570,14 @@ def skill_sync(force: bool, no_clean: bool) -> None:
         console.print(f"  [yellow]~[/yellow] {', '.join(rep.updated)}")
     if rep.removed:
         console.print(f"  [red]-[/red] {', '.join(rep.removed)}")
+
+    if not skip_agents:
+        if rep.agents_md == "created":
+            console.print("[green]✓[/green] AGENTS.md 생성 (Codex/Cursor/Aider 호환)")
+        elif rep.agents_md == "updated":
+            console.print("[yellow]~[/yellow] AGENTS.md 갱신")
+        elif rep.agents_md == "unchanged":
+            console.print("[dim]·[/dim] AGENTS.md 변화없음")
 
 
 @skill.command("list")
