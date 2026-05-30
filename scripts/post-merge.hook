@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# stockprompt: git pull 후 자동으로 sp skill sync 실행.
+# setup.sh / setup.ps1 가 이 파일을 .git/hooks/post-merge 로 복사함.
+
+ROOT="$(git rev-parse --show-toplevel)"
+if [ -x "$ROOT/.venv/Scripts/sp.exe" ]; then
+    "$ROOT/.venv/Scripts/sp.exe" skill sync >/dev/null 2>&1 || true
+elif [ -x "$ROOT/.venv/bin/sp" ]; then
+    "$ROOT/.venv/bin/sp" skill sync >/dev/null 2>&1 || true
+fi
