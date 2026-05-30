@@ -95,16 +95,33 @@ gh auth login
 
 ## 8️⃣ stockprompt 받기
 
+> ⚠️ **반드시 한 줄씩 따로 실행**. 4줄을 한꺼번에 복사해서 붙여넣으면 git clone이 username 묻는 자리에 다음 명령이 입력됩니다.
+
+먼저 홈 폴더로:
+
 ```
 cd ~
+```
+
+clone (이 명령 끝나길 기다리세요. 인증 프롬프트가 뜨면 7️⃣ 안 한 것 → `gh auth login` 다시 하세요. 명령어를 거기 타이핑하지 말 것):
+
+```
 git clone https://github.com/logicalbeat/stockprompt.git
+```
+
+폴더로 이동:
+
+```
 cd stockprompt
+```
+
+설치 스크립트 (5분 정도):
+
+```
 .\setup.ps1
 ```
 
-5분 정도 걸려요. 끝나면 "설치 완료!" 메시지.
-
-> ⚠️ git clone 했을 때 Username/Password 물어보면 7️⃣ 안 한 것. `gh auth login` 다시 하세요. 그 자리에 명령어 타이핑하지 말 것!
+끝나면 "설치 완료!" 메시지.
 
 ---
 
