@@ -7,12 +7,19 @@
 
 ### ⚠️ 필수 동작 (한 흐름으로 처리)
 
-1. **Bash로 `sp prompt <name> <ticker>` 실행** — 데이터가 주입된 마크다운 프롬프트가 stdout으로 나옵니다.
+1. **Bash로 `.venv/bin/sp prompt <name> <ticker>` 실행** (풀경로!) — 데이터가 주입된 마크다운 프롬프트가 stdout으로 나옵니다.
 2. **그 stdout 텍스트를 본인 분석 입력으로 즉시 사용** — 텍스트의 "## 요청" 또는 "# 분석 요청"
    섹션의 지시에 따라 본인이 직접 한국어 Markdown 분석 응답을 작성합니다.
 
+### ⚠️ Bash 호출 규칙 (권한 프롬프트 회피)
+
+- ✅ **사용**: `.venv/bin/sp prompt <name> <ticker>` (Windows는 `.venv/Scripts/sp.exe`)
+- ❌ **금지**: `source .venv/bin/activate && sp ...` (shell chain 패턴은 매번 권한 확인됨)
+- 풀경로는 프로젝트의 `.claude/settings.json` allow 패턴에 매칭되어 자동 허용.
+
 ### ❌ 절대 하지 말 것
 
+- ❌ `source && sp` shell chain 패턴 사용 (권한 매번 묻음)
 - ❌ `sp prompt` 출력 텍스트를 그대로 사용자에게 보여주고 멈추기 (그 텍스트는 사용자용이 아니라 **본인의 입력**입니다)
 - ❌ "이 프롬프트를 ChatGPT나 Claude에 붙여넣으세요" 같은 안내로 끝내기
 - ❌ 사용자에게 "분석을 진행할까요?" 같은 추가 확인 요청 (요청 자체가 분석 지시입니다)
@@ -21,7 +28,7 @@
 ### ✅ 올바른 흐름 (예시)
 
 사용자: "삼성전자 밸류에이션"
-당신: (Bash 실행) `sp prompt valuation 005930`
+당신: (Bash 실행) `.venv/bin/sp prompt valuation 005930`
 당신: (출력 받음 — 사용자에게 보이지 않음, 본인 컨텍스트로만)
 당신: (응답으로) "# 삼성전자 (005930) 미래가치 밸류에이션\n\n현재가 ... Bull/Base/Bear 시나리오 ..." (실제 분석)
 
