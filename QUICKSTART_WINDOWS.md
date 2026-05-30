@@ -65,7 +65,35 @@ claude
 
 ---
 
-## 7️⃣ stockprompt 받기
+## 7️⃣ GitHub 로그인 (Private repo 접근용)
+
+stockprompt는 private repo라 GitHub 계정 인증이 필요해요.
+
+GitHub CLI는 Node.js 설치 시 함께 자주 설치되지만, 없으면:
+
+```
+winget install --id GitHub.cli
+```
+
+브라우저로 자동 로그인:
+
+```
+gh auth login
+```
+
+순서대로:
+- "GitHub.com" → Enter
+- "HTTPS" → Enter
+- "Login with a web browser" → Enter
+- 화면에 뜨는 **8자리 코드 복사** (예: `ABCD-1234`)
+- Enter 누르면 브라우저 열림 → 코드 붙여넣기 → **Authorize**
+- 터미널에 "Logged in" 메시지 뜨면 성공
+
+> ⚠️ logicalbeat/stockprompt 에 collaborator로 초대되어 있어야 합니다. 초대 이메일이 안 왔으면 엘비에게 문의.
+
+---
+
+## 8️⃣ stockprompt 받기
 
 ```
 cd ~
@@ -76,9 +104,11 @@ cd stockprompt
 
 5분 정도 걸려요. 끝나면 "설치 완료!" 메시지.
 
+> ⚠️ git clone 했을 때 Username/Password 물어보면 7️⃣ 안 한 것. `gh auth login` 다시 하세요. 그 자리에 명령어 타이핑하지 말 것!
+
 ---
 
-## 8️⃣ DART API 키 발급 (무료, 필수)
+## 9️⃣ DART API 키 발급 (무료, 필수)
 
 1. https://opendart.fss.or.kr/ 접속 → 회원가입
 2. 로그인 → "인증키 신청/관리" → 신청 → 즉시 발급
@@ -96,7 +126,7 @@ notepad .env
 
 ---
 
-## 9️⃣ 첫 분석 실행
+## 🔟 첫 분석 실행
 
 ```
 .\.venv\Scripts\Activate.ps1
