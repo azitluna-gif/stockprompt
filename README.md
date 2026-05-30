@@ -81,7 +81,7 @@ cd stockprompt
 3. 발급된 키 복사
 
 **KRX 회원** (시세·종목 마스터·시총)
-1. https://global.krx.co.kr/ 접속 → 회원가입
+1. https://data.krx.co.kr/ 접속 → 회원가입
 2. ID는 보통 이메일이 아니라 가입 시 정한 영문 사용자명 — KRX 사이트에서 직접 로그인 테스트해보면 확실
 3. ID/비밀번호 기억
 
