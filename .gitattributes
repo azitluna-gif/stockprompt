@@ -1,0 +1,10 @@
+# PowerShell 스크립트는 Windows에서 실행되므로 CRLF 강제 + UTF-8 BOM 보존.
+# (BOM은 line-ending 변환과 무관하게 git이 자동 보존)
+*.ps1   text eol=crlf
+
+# bash 스크립트와 hook 은 LF 강제 (Windows에서도 Git Bash로 실행)
+*.sh    text eol=lf
+scripts/post-merge.hook text eol=lf
+
+# 기본 텍스트 파일은 git 자동 처리에 맡김
+*       text=auto
