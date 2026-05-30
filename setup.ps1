@@ -103,16 +103,18 @@ Write-Host "✓ sp-* skill 준비됨 (Claude Code에서 자연어로 호출 가�
 # --- 8. git post-merge hook (협업 시 git pull 후 자동 sync) ---
 if (Test-Path ".git") {
     $hookPath = ".git/hooks/post-merge"
-    @"
+    # single-quoted here-string: $ 변수 expansion 없음 → bash 스크립트를 그대로 둘 수 있음
+    $hookContent = @'
 #!/usr/bin/env bash
 # stockprompt: git pull 후 자동으로 sp skill sync 실행 (setup.ps1이 설치)
-ROOT="`$(git rev-parse --show-toplevel)"
-if [ -x "`$ROOT/.venv/Scripts/sp.exe" ]; then
-    "`$ROOT/.venv/Scripts/sp.exe" skill sync >/dev/null 2>&1 || true
-elif [ -x "`$ROOT/.venv/bin/sp" ]; then
-    "`$ROOT/.venv/bin/sp" skill sync >/dev/null 2>&1 || true
+ROOT="$(git rev-parse --show-toplevel)"
+if [ -x "$ROOT/.venv/Scripts/sp.exe" ]; then
+    "$ROOT/.venv/Scripts/sp.exe" skill sync >/dev/null 2>&1 || true
+elif [ -x "$ROOT/.venv/bin/sp" ]; then
+    "$ROOT/.venv/bin/sp" skill sync >/dev/null 2>&1 || true
 fi
-"@ | Set-Content -Path $hookPath -Encoding UTF8
+'@
+    Set-Content -Path $hookPath -Value $hookContent -Encoding UTF8
     Write-Host "✓ git post-merge hook 설치 (git pull 후 skill 자동 갱신)" -ForegroundColor Green
 }
 
