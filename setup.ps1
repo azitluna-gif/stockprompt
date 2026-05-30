@@ -8,6 +8,8 @@
 #   Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 
 $ErrorActionPreference = "Stop"
+$env:PYTHONUTF8 = "1"
+$env:PYTHONIOENCODING = "utf-8"
 
 # 스크립트 위치로 이동
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -61,8 +63,8 @@ if (Test-Path ".venv") {
 
 # --- 3. 의존성 설치 ---
 Write-Host "의존성 설치 중 (수 분 걸릴 수 있음)..."
-& .\.venv\Scripts\pip.exe install --quiet --upgrade pip
-& .\.venv\Scripts\pip.exe install --quiet -e ".[dev,viz]"
+.\.venv\Scripts\Activate.ps1
+pip.exe install --quiet -e ".[dev,viz]"
 Write-Host "✓ 의존성 설치 완료" -ForegroundColor Green
 
 # --- 4. .env 템플릿 ---
