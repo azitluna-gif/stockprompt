@@ -173,6 +173,189 @@ def info(ticker: str) -> None:
     console.print(table)
 
 
+# ---------- diag (health check) ----------
+
+@cli.command("diag")
+@click.argument("ticker", required=False)
+@click.option("--skip-network", is_flag=True, help="DART/KRX 외부 연결 검증 건너뜀 (빠른 체크)")
+def diag(ticker: str | None, skip_network: bool) -> None:
+    """시스템·데이터 진단. ticker 없으면 시스템 전반, 있으면 그 종목 데이터 무결성."""
+    import os
+    from pathlib import Path
+
+    overall_ok = True
+
+    # === 시스템 ===
+    sys_table = Table(title="시스템 진단", show_lines=False)
+    sys_table.add_column("항목")
+    sys_table.add_column("상태")
+    sys_table.add_column("상세")
+
+    # .env 키 확인
+    from dotenv import dotenv_values
+    env_path = Path(".env")
+    env_vals: dict = dotenv_values(env_path) if env_path.exists() else {}
+    dart_key = env_vals.get("DART_API_KEY") or os.environ.get("DART_API_KEY") or ""
+    krx_id = env_vals.get("KRX_ID") or os.environ.get("KRX_ID") or ""
+    krx_pw = env_vals.get("KRX_PW") or os.environ.get("KRX_PW") or ""
+    sys_table.add_row(
+        ".env 파일",
+        "[green]✓[/green]" if env_path.exists() else "[red]✗[/red]",
+        str(env_path.resolve()) if env_path.exists() else "파일 없음 — `cp .env.example .env`",
+    )
+    if dart_key:
+        sys_table.add_row("DART_API_KEY", "[green]✓[/green]", f"{dart_key[:8]}... ({len(dart_key)}자)")
+    else:
+        sys_table.add_row("DART_API_KEY", "[red]✗ 누락[/red]",
+                          "https://opendart.fss.or.kr/ 에서 무료 발급")
+        overall_ok = False
+    if krx_id and krx_pw:
+        sys_table.add_row("KRX 로그인", "[green]✓ 설정[/green]", f"ID={krx_id}")
+    else:
+        sys_table.add_row("KRX 로그인", "[yellow]! 선택[/yellow]",
+                          "단일 종목만 쓰면 무시 가능. 스크리닝은 필요.")
+
+    # DB 연결
+    try:
+        with connection() as conn:
+            tcount = conn.execute("SELECT COUNT(*) AS n FROM tickers").fetchone()["n"]
+            fcount = conn.execute("SELECT COUNT(*) AS n FROM financials").fetchone()["n"]
+        sys_table.add_row("SQLite DB", "[green]✓[/green]",
+                          f"tickers {tcount}건, financials {fcount}행")
+    except Exception as e:  # noqa: BLE001
+        sys_table.add_row("SQLite DB", "[red]✗[/red]", f"{type(e).__name__}: {e}")
+        overall_ok = False
+
+    # 캐시 디렉토리
+    from stockprompt.config import settings as s
+    cache_dir = s.cache_dir
+    prices_count = len(list(cache_dir.glob("prices/*.parquet"))) if cache_dir.exists() else 0
+    mcap_count = len(list(cache_dir.glob("marketcap/*.parquet"))) if cache_dir.exists() else 0
+    sys_table.add_row(
+        "Parquet 캐시",
+        "[green]✓[/green]" if cache_dir.exists() else "[yellow]![/yellow]",
+        f"prices {prices_count}종목, marketcap {mcap_count}종목"
+        if cache_dir.exists() else f"{cache_dir} 없음 (첫 fetch 시 생성)",
+    )
+
+    # === 외부 연결 (network) ===
+    if not skip_network:
+        # DART 연결 시도
+        if dart_key:
+            try:
+                from stockprompt.adapters import dart as dart_mod
+                code = dart_mod.corp_code("005930")  # 삼성전자 → 00126380 검증
+                sys_table.add_row("DART API 연결", "[green]✓[/green]",
+                                  f"005930 → corp_code={code or '?'}")
+            except Exception as e:  # noqa: BLE001
+                sys_table.add_row("DART API 연결", "[red]✗[/red]",
+                                  f"{type(e).__name__}: {str(e)[:80]}")
+                overall_ok = False
+        else:
+            sys_table.add_row("DART API 연결", "[dim]skip[/dim]", "key 없음")
+
+        # KRX 비로그인 (단일 종목 OHLCV) 시도
+        try:
+            from stockprompt.adapters import krx as krx_mod
+            from datetime import date, timedelta
+            end_d = date.today()
+            start_d = end_d - timedelta(days=10)
+            df = krx_mod.get_ohlcv("005930", start_d.strftime("%Y-%m-%d"),
+                                   end_d.strftime("%Y-%m-%d"))
+            sys_table.add_row("KRX OHLCV (비로그인)", "[green]✓[/green]",
+                              f"005930 최근 10일 → {len(df)}행")
+        except Exception as e:  # noqa: BLE001
+            sys_table.add_row("KRX OHLCV (비로그인)", "[red]✗[/red]",
+                              f"{type(e).__name__}: {str(e)[:80]}")
+            overall_ok = False
+
+    console.print(sys_table)
+
+    # === 종목 데이터 ===
+    if ticker:
+        console.print()
+        t = Table(title=f"{ticker} 데이터 무결성", show_lines=False)
+        t.add_column("항목"); t.add_column("상태"); t.add_column("상세")
+
+        # ticker 메타
+        with connection() as conn:
+            meta = conn.execute(
+                "SELECT name, market, corp_code FROM tickers WHERE ticker = ?", (ticker,)
+            ).fetchone()
+        if meta and meta["name"]:
+            t.add_row("종목 마스터", "[green]✓[/green]",
+                      f"{meta['name']} / {meta['market']} / corp={meta['corp_code'] or '-'}")
+        else:
+            t.add_row("종목 마스터", "[red]✗[/red]",
+                      f"tickers 테이블에 없음 — `sp fetch tickers` 또는 `sp fetch all {ticker}`")
+            overall_ok = False
+
+        # prices
+        df = cache.load("prices", ticker)
+        if df is None or df.empty:
+            t.add_row("prices", "[red]✗[/red]", f"캐시 없음 — `sp fetch prices {ticker}`")
+            overall_ok = False
+        else:
+            from datetime import date as _d, timedelta as _td
+            latest = df.index[-1].date()
+            stale_days = (_d.today() - latest).days
+            stale = "[yellow]오래됨[/yellow]" if stale_days > 7 else "[green]최신[/green]"
+            t.add_row("prices", "[green]✓[/green]",
+                      f"{len(df)}행, {df.index[0].date()} → {latest} ({stale_days}일 전 · {stale})")
+
+        # financials 연차 수
+        with connection() as conn:
+            yrs = conn.execute(
+                "SELECT DISTINCT bsns_year FROM financials WHERE ticker=? AND reprt_code='11011' "
+                "ORDER BY bsns_year DESC", (ticker,),
+            ).fetchall()
+        years = [r["bsns_year"] for r in yrs]
+        if len(years) >= 2:
+            t.add_row("financials (사업보고서)", "[green]✓[/green]",
+                      f"{len(years)}개 연차: {min(years)}~{max(years)}")
+        elif len(years) == 1:
+            t.add_row("financials (사업보고서)", "[yellow]![/yellow]",
+                      f"1개 연차만 (밸류에이션 어려움) — 추가 fetch 권장")
+        else:
+            t.add_row("financials (사업보고서)", "[red]✗[/red]",
+                      f"없음 — `sp fetch financials {ticker} --year YYYY`")
+            overall_ok = False
+
+        # shares
+        with connection() as conn:
+            sh = conn.execute(
+                "SELECT COUNT(*) AS n FROM shares_outstanding WHERE ticker=?", (ticker,)
+            ).fetchone()
+        if sh["n"] > 0:
+            t.add_row("shares_outstanding", "[green]✓[/green]", f"{sh['n']}행")
+        else:
+            t.add_row("shares_outstanding", "[red]✗[/red]",
+                      f"없음 — `sp fetch shares {ticker} --year YYYY`")
+            overall_ok = False
+
+        # filings
+        with connection() as conn:
+            fl = conn.execute(
+                "SELECT COUNT(*) AS n, MAX(rcept_dt) AS mx FROM filings WHERE ticker=?", (ticker,)
+            ).fetchone()
+        if fl["n"] > 0:
+            t.add_row("filings (공시)", "[green]✓[/green]",
+                      f"{fl['n']}건, 최신 {fl['mx']}")
+        else:
+            t.add_row("filings (공시)", "[yellow]![/yellow]",
+                      f"없음 (선택) — `sp fetch filings {ticker}`")
+
+        console.print(t)
+
+    # === 종합 ===
+    console.print()
+    if overall_ok:
+        console.print("[green]✓ 전체 정상[/green]")
+    else:
+        console.print("[red]✗ 일부 항목 누락/실패[/red] — 위 상세 참고")
+        raise SystemExit(1)
+
+
 # ---------- analyze ----------
 
 @cli.group()
