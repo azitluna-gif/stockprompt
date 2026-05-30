@@ -1,6 +1,8 @@
 # stockprompt 빠른 시작 — macOS 🍎
 
-완전 처음이라도 따라하면 됩니다. 약 30분.
+완전 처음이라도 따라하면 됩니다. **약 30분**.
+
+목표: Claude Desktop 앱에서 자연어로 "삼성전자 밸류에이션" 같이 한 줄 치면 끝.
 
 ---
 
@@ -8,7 +10,7 @@
 
 `⌘ + Space` → "터미널" 검색 → Enter
 
-검은 창이 뜨면 OK.
+검은 창이 뜨면 OK. 무서워하지 마세요, 6번까지만 쓰고 그 다음은 Claude Desktop GUI로 갑니다.
 
 ---
 
@@ -27,40 +29,24 @@
 ## 3️⃣ 필요한 도구 설치 (한 줄)
 
 ```
-brew install git python@3.13 node
+brew install git python@3.13 gh
 ```
 
 설치 5-10분.
 
 ---
 
-## 4️⃣ Claude Code CLI 설치
+## 4️⃣ Claude Desktop 앱 설치
 
-```
-npm install -g @anthropic-ai/claude-code
-```
-
-그리고 로그인 (Claude Pro/Max 구독 계정으로):
-
-```
-claude
-```
-
-브라우저 자동으로 열려서 로그인. 끝나면 `Ctrl + C`로 종료.
+1. https://claude.ai/download 접속
+2. macOS 다운로드 → 설치
+3. 앱 열고 본인 Claude 계정으로 로그인 (Pro/Max 구독)
 
 ---
 
 ## 5️⃣ GitHub 로그인 (Private repo 접근용)
 
-stockprompt는 private repo라 GitHub 계정 인증이 필요해요.
-
-먼저 GitHub CLI 설치:
-
-```
-brew install gh
-```
-
-브라우저로 자동 로그인:
+stockprompt는 private repo라 GitHub 계정 인증 필요. 터미널에서:
 
 ```
 gh auth login
@@ -144,23 +130,30 @@ KRX_PW=<KRX 비밀번호>
 
 `Ctrl + O` → Enter → `Ctrl + X`로 저장.
 
-> ⚠️ KRX는 단일 종목 시세만이면 이론상 없어도 동작하지만, 종목명↔코드 자동 매핑·시총·스크리닝이 다 막혀서 실사용 시 사실상 필수입니다.
+---
+
+## 8️⃣ Claude Desktop에 stockprompt 폴더 추가
+
+여기서부터는 GUI. 터미널 안 써도 됩니다.
+
+1. Claude Desktop 앱 열기
+2. **좌측 사이드바 상단** → "+" 버튼 또는 폴더 추가 메뉴
+3. `~/stockprompt` 폴더 선택
+4. (권한 요청 뜨면) 허용
+
+→ Claude Desktop이 해당 폴더를 작업 디렉토리로 인식. 이제 그 폴더 컨텍스트 안에서 채팅하면 Claude가 자동으로 sp 명령들을 인식·실행.
 
 ---
 
-## 8️⃣ 첫 분석 실행
+## 9️⃣ 첫 분석 실행
+
+Claude Desktop의 stockprompt 폴더 채팅창에 자연어로:
 
 ```
-source .venv/bin/activate
-claude
-```
-
-Claude Code가 뜨면 자연어로:
-
-```
-> 삼성전자 한 줄 평가
-> 삼성전자 밸류에이션
-> SK하이닉스 추세 분석
+삼성전자 한 줄 평가
+삼성전자 밸류에이션
+SK하이닉스 추세 분석
+원익IPS 데이터 검증
 ```
 
 처음 한 번은 데이터 받느라 1-2분 걸리고, 이후엔 즉시 동작.
@@ -169,19 +162,33 @@ Claude Code가 뜨면 자연어로:
 
 ## 다음에 다시 쓸 때
 
-터미널 열고:
+Claude Desktop 앱 열고 → 좌측에서 **stockprompt 폴더 선택** → 채팅창에 자연어 입력. 끝.
 
+업데이트 받고 싶을 때:
 ```
-cd ~/stockprompt
-source .venv/bin/activate
-claude
+업데이트해줘
 ```
 
-이 3줄이면 끝.
+→ 자동으로 git pull + skill sync.
 
 ---
 
 ## 막히면
 
-- README.md 의 "트러블슈팅" 섹션 참고
-- 또는 카톡으로 물어보세요 😊
+- 데이터가 이상해 보이면: `데이터 검증` 자연어로 호출 → 자동 진단
+- 한 번에 안 잡히면: 직접 명령어 `sp prompt valuation 005930` 같이 명시
+- 그 외: 카톡으로 물어보세요 😊
+
+---
+
+## 부록 — 고급 사용자용 (터미널 CLI)
+
+GUI 대신 터미널에서 직접 `claude` 명령 쓰고 싶다면:
+
+```
+brew install node
+npm install -g @anthropic-ai/claude-code
+claude   # 처음에 브라우저 로그인
+```
+
+그 다음은 터미널에서 `cd ~/stockprompt && claude` 만 하면 동일하게 동작. Claude Desktop과 같은 백엔드라 기능 차이는 없음.

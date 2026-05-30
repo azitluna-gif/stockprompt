@@ -1,23 +1,18 @@
 # stockprompt
 
-KRX + DART 데이터를 활용한 한국 주식 분석/밸류에이션 툴킷. 두 가지 방식으로 LLM과 연결됩니다:
+KRX + DART 데이터를 활용한 한국 주식 분석/밸류에이션 툴킷. **Claude Desktop 앱**에 stockprompt 폴더를 추가하면 자연어 한 줄로 사용 가능 (API 비용 0, 본인 Claude 구독으로 동작):
 
-**1. Claude Code에서 자연어로** (추천 · API 비용 0)
 ```
-> 삼성전자 한 줄 평가해줘
+> 삼성전자 한 줄 평가
 > 삼성전자 밸류에이션
-> SK하이닉스 진입 검토
+> SK하이닉스 추세 분석
+> 원익IPS 데이터 검증
+> 업데이트해줘
 ```
-→ stockprompt가 자동으로 자체 skill(`sp-*`)을 등록해두면, 위 자연어 한 줄로 데이터 수집·분석 워크플로가 동작합니다.
 
-**2. CLI로 프롬프트만 생성 → 원하는 LLM에 붙여넣기**
-```bash
-sp prompt valuation 005930   # 삼성전자 밸류에이션 프롬프트 (stdout)
-sp prompt sample 005930      # 핵심지표 프롬프트
-sp prompt list               # 사용 가능한 모든 프롬프트
+자동으로 등록된 `sp-*` skill이 Claude와 연결되어, 위 자연어가 데이터 수집·분석·결과 작성까지 한 흐름으로 동작합니다.
 
-sp prompt valuation 005930 | pbcopy   # macOS — 클립보드 → ChatGPT/Claude 웹에 붙여넣기
-```
+> 터미널 CLI(`claude` 명령) 사용도 동일하게 가능. 자세한 건 [QUICKSTART_MAC](QUICKSTART_MAC.md) / [QUICKSTART_WINDOWS](QUICKSTART_WINDOWS.md) 의 부록 참고.
 
 ---
 
@@ -126,34 +121,34 @@ sp info 005930               # 캐시 상태 확인
 
 처음 호출은 1-2분 걸려요 (정상). 캐시되면 다음부터 즉시 동작.
 
-### 7. 두 가지 사용법
+### 7. Claude Desktop에 폴더 추가 → 자연어 사용 (권장 흐름)
 
-#### A. Claude Code (권장 — API 비용 0)
-
-`setup.sh`가 자동으로 등록해놓은 `sp-*` skill 덕분에 자연어 한 줄이면 끝:
+1. https://claude.ai/download 에서 **Claude Desktop 앱** 설치 (안 했으면)
+2. 앱 열고 **좌측 사이드바** → "+" 또는 폴더 추가 메뉴 → `~/stockprompt` 선택
+3. 그 폴더 컨텍스트의 채팅창에 자연어:
 
 ```
-> 삼성전자 한 줄 평가해줘
+> 삼성전자 한 줄 평가
 > SK하이닉스 밸류에이션
 > 005930 진입 검토
+> 데이터 검증
+> 업데이트해줘
 ```
 
-Claude Code가 알아서 적절한 `sp-*` skill 활성화 → `sp prompt <name> <ticker>` 실행 → 받은 프롬프트로 자기 자신이 분석 → 응답 작성.
+Claude가 알아서 적절한 `sp-*` skill 활성화 → `sp prompt <name> <ticker>` 실행 → 받은 프롬프트로 자기 자신이 분석 → 응답 작성.
 
-확인:
-```bash
-sp skill list      # 등록된 sp-* skill 목록
-sp skill sync      # 새 프롬프트 만든 후 강제 갱신
-```
+> Claude Code CLI(`claude` 터미널)에서도 동일하게 동작. Claude Desktop의 폴더 추가 기능과 같은 백엔드.
 
-#### B. CLI로 텍스트만 받아 다른 도구에 붙여넣기
+### 8. (선택) CLI로 텍스트만 추출해서 다른 도구에 붙여넣기
+
+stockprompt는 모델 중립적이라 ChatGPT·Gemini·Codex 등에도 동일 텍스트 던질 수 있어요:
 
 ```bash
 sp prompt sample 005930                   # 간단 분석 (한 줄 평가 요청)
 sp prompt valuation 005930                # 풀 밸류에이션 (Bull/Base/Bear)
 sp prompt valuation 005930 --save out.md  # 파일로 저장
 
-# 클립보드 복사
+# 클립보드 복사 → 원하는 웹/앱에 붙여넣기
 sp prompt valuation 005930 | pbcopy           # macOS
 sp prompt valuation 005930 | Set-Clipboard    # Windows (PowerShell)
 sp prompt valuation 005930 | clip             # Windows (CMD)
@@ -161,8 +156,6 @@ sp prompt valuation 005930 | clip             # Windows (CMD)
 sp prompt list                            # 사용 가능한 프롬프트 + 옵션
 sp prompt trend --help                    # 명령어별 옵션
 ```
-
-생성된 텍스트를 ChatGPT·Claude·Codex 등 원하는 LLM에 그대로 붙여넣어 분석받기. 
 
 ---
 

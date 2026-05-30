@@ -1,6 +1,8 @@
 # stockprompt 빠른 시작 — Windows 🪟
 
-완전 처음이라도 따라하면 됩니다. 약 40분.
+완전 처음이라도 따라하면 됩니다. **약 40분**.
+
+목표: Claude Desktop 앱에서 자연어로 "삼성전자 밸류에이션" 같이 한 줄 치면 끝.
 
 ---
 
@@ -21,11 +23,11 @@
 
 ---
 
-## 3️⃣ Node.js 설치 (Claude Code 용)
+## 3️⃣ Claude Desktop 앱 설치
 
-1. https://nodejs.org 접속
-2. 왼쪽 초록 "LTS" 버튼 클릭 → 다운로드
-3. 인스톨러 실행 → 다음 다음... 완료
+1. https://claude.ai/download 접속
+2. Windows 다운로드 → 설치
+3. 앱 열고 본인 Claude 계정으로 로그인 (Pro/Max 구독)
 
 ---
 
@@ -33,7 +35,7 @@
 
 `Win + R` → `powershell` 입력 → Enter
 
-파란 창이 뜨면 OK.
+파란 창이 뜨면 OK. 무서워하지 마세요, 8번까지만 쓰고 그 다음은 Claude Desktop GUI로 갑니다.
 
 ---
 
@@ -49,33 +51,15 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 
 ---
 
-## 6️⃣ Claude Code CLI 설치
+## 6️⃣ GitHub CLI 설치 + 로그인
 
-```
-npm install -g @anthropic-ai/claude-code
-```
-
-설치 끝나면 로그인 (Claude Pro/Max 구독 계정으로):
-
-```
-claude
-```
-
-브라우저 자동으로 열려서 로그인. 끝나면 `Ctrl + C`로 종료.
-
----
-
-## 7️⃣ GitHub 로그인 (Private repo 접근용)
-
-stockprompt는 private repo라 GitHub 계정 인증이 필요해요.
-
-GitHub CLI는 Node.js 설치 시 함께 자주 설치되지만, 없으면:
+GitHub private repo 접근용. 설치 (Git 같이 설치됐다면 건너뛰기 가능):
 
 ```
 winget install --id GitHub.cli
 ```
 
-브라우저로 자동 로그인:
+설치 끝나면 새 PowerShell 창 열고 (PATH 갱신) 로그인:
 
 ```
 gh auth login
@@ -93,7 +77,7 @@ gh auth login
 
 ---
 
-## 8️⃣ stockprompt 받기
+## 7️⃣ stockprompt 받기
 
 > ⚠️ **반드시 한 줄씩 따로 실행**. 4줄을 한꺼번에 복사해서 붙여넣으면 git clone이 username 묻는 자리에 다음 명령이 입력됩니다.
 
@@ -103,7 +87,7 @@ gh auth login
 cd ~
 ```
 
-clone (이 명령 끝나길 기다리세요. 인증 프롬프트가 뜨면 7️⃣ 안 한 것 → `gh auth login` 다시 하세요. 명령어를 거기 타이핑하지 말 것):
+clone (이 명령 끝나길 기다리세요. 인증 프롬프트가 뜨면 6️⃣ 안 한 것 → `gh auth login` 다시 하세요. 명령어를 거기 타이핑하지 말 것):
 
 ```
 git clone https://github.com/logicalbeat/stockprompt.git
@@ -125,7 +109,7 @@ cd stockprompt
 
 ---
 
-## 9️⃣ API 키 발급 (둘 다 무료, 둘 다 필수)
+## 8️⃣ API 키 발급 (둘 다 무료, 둘 다 필수)
 
 stockprompt가 데이터 가져오려면 두 곳 계정·키가 필요해요. 둘 다 무료, 가입 5분.
 
@@ -159,23 +143,30 @@ KRX_PW=<KRX 비밀번호>
 
 `Ctrl + S` → 메모장 닫기.
 
-> ⚠️ KRX는 단일 종목 시세만이면 이론상 없어도 동작하지만, 종목명↔코드 자동 매핑·시총·스크리닝이 다 막혀서 실사용 시 사실상 필수입니다.
+---
+
+## 9️⃣ Claude Desktop에 stockprompt 폴더 추가
+
+여기서부터는 GUI. PowerShell 안 써도 됩니다.
+
+1. Claude Desktop 앱 열기
+2. **좌측 사이드바 상단** → "+" 버튼 또는 폴더 추가 메뉴
+3. `C:\Users\<본인>\stockprompt` 폴더 선택
+4. (권한 요청 뜨면) 허용
+
+→ Claude Desktop이 해당 폴더를 작업 디렉토리로 인식. 이제 그 폴더 컨텍스트 안에서 채팅하면 Claude가 자동으로 sp 명령들을 인식·실행.
 
 ---
 
 ## 🔟 첫 분석 실행
 
-```
-.\.venv\Scripts\Activate.ps1
-claude
-```
-
-Claude Code가 뜨면 자연어로:
+Claude Desktop의 stockprompt 폴더 채팅창에 자연어로:
 
 ```
-> 삼성전자 한 줄 평가
-> 삼성전자 밸류에이션
-> SK하이닉스 추세 분석
+삼성전자 한 줄 평가
+삼성전자 밸류에이션
+SK하이닉스 추세 분석
+원익IPS 데이터 검증
 ```
 
 처음 한 번은 데이터 받느라 1-2분 걸리고, 이후엔 즉시 동작.
@@ -184,15 +175,14 @@ Claude Code가 뜨면 자연어로:
 
 ## 다음에 다시 쓸 때
 
-PowerShell 열고:
+Claude Desktop 앱 열고 → 좌측에서 **stockprompt 폴더 선택** → 채팅창에 자연어 입력. 끝.
 
+업데이트 받고 싶을 때:
 ```
-cd ~\stockprompt
-.\.venv\Scripts\Activate.ps1
-claude
+업데이트해줘
 ```
 
-이 3줄이면 끝.
+→ 자동으로 git pull + skill sync.
 
 ---
 
@@ -203,4 +193,20 @@ claude
 | `python: 명령을 찾을 수 없음` | 1️⃣단계에서 "Add to PATH" 체크 안 함. Python 재설치 |
 | `이 시스템에서 스크립트를 실행할 수 없음` | 5️⃣단계 다시 실행 |
 | 한글이 깨져 보임 (CMD) | `chcp 65001` 입력 후 다시 |
+| Claude Desktop에 폴더 추가 안 됨 | 앱 재시작, 최신 버전인지 확인 (claude.ai/download) |
+| 데이터가 이상해 보임 | 채팅창에 `데이터 검증` 자연어로 호출 → 자동 진단 |
 | 그 외 | README.md 트러블슈팅 섹션 또는 카톡으로 물어보세요 😊 |
+
+---
+
+## 부록 — 고급 사용자용 (터미널 CLI)
+
+GUI 대신 PowerShell에서 직접 `claude` 명령 쓰고 싶다면:
+
+```
+winget install OpenJS.NodeJS.LTS
+npm install -g @anthropic-ai/claude-code
+claude   # 처음에 브라우저 로그인
+```
+
+그 다음은 PowerShell에서 `cd ~\stockprompt; claude` 만 하면 동일하게 동작. Claude Desktop과 같은 백엔드라 기능 차이는 없음.
