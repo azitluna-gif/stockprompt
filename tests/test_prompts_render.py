@@ -117,6 +117,16 @@ def _mock_valuation_ctx() -> dict:
             {"row_label": "wacc=10.0%", "cells": [98_000, 117_000, 145_000]},
         ],
     }
+    filings_rows = [
+        {"rcept_dt": "2026-05-20", "category": "거래소",
+         "report_nm": "단일판매ㆍ공급계약체결", "flr_nm": "삼성전자", "highlight": True},
+        {"rcept_dt": "2026-05-15", "category": "정기",
+         "report_nm": "분기보고서 (2026.03)", "flr_nm": "삼성전자", "highlight": False},
+        {"rcept_dt": "2026-04-30", "category": "거래소",
+         "report_nm": "연결재무제표기준영업(잠정)실적(공정공시)",
+         "flr_nm": "삼성전자", "highlight": True},
+    ]
+    filings_highlights = [f for f in filings_rows if f["highlight"]]
     return {
         "ticker": "005930", "name": "삼성전자", "market": "KOSPI",
         "as_of": "2026-05-25",
@@ -124,6 +134,9 @@ def _mock_valuation_ctx() -> dict:
         "growth_rows": growth_rows, "hist_multiples_rows": hist_multiples_rows,
         "dcf": dcf, "terminal_pv_share": 585e12 / 806e12,
         "sensitivity": sensitivity,
+        "filings_rows": filings_rows,
+        "filings_highlights": filings_highlights,
+        "filings_period": {"start": "2025-12-01", "end": "2026-05-25", "months": 6},
     }
 
 

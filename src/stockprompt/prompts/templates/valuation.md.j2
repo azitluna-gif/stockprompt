@@ -5,7 +5,7 @@ triggers:
   - "<종목명/티커> 적정주가"
   - "<종목명/티커> Bull Base Bear 분석"
   - "<종목명/티커> 목표주가"
-needs: [ticker_meta, snapshot, ratios, growth, multiples_band, dcf]
+needs: [ticker_meta, snapshot, ratios, growth, multiples_band, dcf, filings]
 options:
   fs-div: { default: CFS, choices: [CFS, OFS], help: "재무제표 구분 (연결/별도)" }
   year: { type: int, help: "기준 사업연도 (default: 가장 최근)" }
@@ -65,14 +65,16 @@ options:
 
 # 4. 멀티플 현황 & 히스토리컬 밴드
 
-**현재 멀티플** (가격 {{ snapshot.as_of }} 기준 · FY{{ snapshot.bsns_year }} 재무 기반)
+**현재 멀티플 — TTM (Trailing 12M)** · 가격 {{ snapshot.as_of }} 기준 · FY{{ snapshot.bsns_year }} 결산 재무 기반
 
-| 지표 | 배수 |
+| 지표 | 배수 (TTM) |
 |---|---|
-| PER | {{ snapshot.per|fmt_mult }} |
+| PER (TTM) | {{ snapshot.per|fmt_mult }} |
 | PBR | {{ snapshot.pbr|fmt_mult }} |
-| PSR | {{ snapshot.psr|fmt_mult }} |
-| EV/EBIT | {{ snapshot.ev_ebit|fmt_mult }} |
+| PSR (TTM) | {{ snapshot.psr|fmt_mult }} |
+| EV/EBIT (TTM) | {{ snapshot.ev_ebit|fmt_mult }} |
+
+> ⚠️ 위 PER은 **과거 실적 기반(TTM)**. 미래 EPS 기반 **Forward PER (FY+1·FY+2)** 은 sell-side 컨센서스를 WebSearch로 확보해 "6. 필수 사전 작업"에서 산출.
 
 **연말 멀티플 밴드** (각 연도 마지막 거래일 종가 기준)
 
@@ -82,7 +84,29 @@ options:
 | {{ row.year }} | {{ row.price|fmt_price }} | {{ row.market_cap|fmt_num }} | {{ row.per|fmt_mult }} | {{ row.pbr|fmt_mult }} | {{ row.psr|fmt_mult }} |
 {% endfor %}
 
-# 5. DCF 결과 (참고용)
+# 5. 최근 6개월 공시 (DART 라이브)
+
+{% if filings_highlights %}
+**핵심 이벤트 공시** (실적·공급계약·자사주·배당·분할합병·정정 등 가치 변동 유발):
+
+| 일자 | 카테고리 | 보고서 |
+|---|---|---|
+{% for f in filings_highlights[:15] -%}
+| {{ f.rcept_dt }} | {{ f.category }} | {{ f.report_nm }} |
+{% endfor %}
+{% endif %}
+
+**전체 공시 timeline** ({{ filings_period.start }} ~ {{ filings_period.end }}, 총 {{ filings_rows|length }}건):
+
+| 일자 | 카테고리 | 보고서 |
+|---|---|---|
+{% for f in filings_rows[:25] -%}
+| {{ f.rcept_dt }} | {{ f.category }} | {{ f.report_nm }} |
+{% endfor %}
+{% if filings_rows|length > 25 %}
+> ... ({{ filings_rows|length - 25 }}건 더 — 본문 분석 시 timeline 전체 흐름 참고){% endif %}
+
+# 6. DCF 결과 (참고용)
 
 > ⚠️ 본 DCF는 단순 2-stage 모델이며 다음 근사를 사용함:
 > - FCF ≈ CFO + CFI (자본투자 별도 분리 안 함)
@@ -114,33 +138,54 @@ options:
 {% endfor %}
 {% endif %}
 
-# 6. 분석 요청
+# 7. 필수 사전 작업 — WebSearch (분석 전에 반드시)
 
-위 사실 자료를 바탕으로 다음을 산출하세요:
+위 정량 데이터는 **과거·현재**만 보여줍니다. 미래 가치 평가에는 sell-side 합의·이벤트 컨텍스트가 필수. **시나리오 작성 전에 반드시** 다음 3가지를 WebSearch로 확보:
+
+1. **증권사 목표주가·투자의견**
+   - 검색 예: `{{ name }} ({{ ticker }}) 2026 목표주가 증권사`, `{{ name }} broker target price consensus`
+   - 확보: 최근 1-3개월 발표된 국내 증권사(키움·하나·메리츠·삼성·NH·신한 등) 목표주가 + 평균/최고/최저
+   - 외국계(MS·GS·CS·UBS·JPM)도 가능하면 포함
+
+2. **FY+1·FY+2 컨센서스 영업이익·EPS**
+   - 검색 예: `{{ name }} FY2026 영업이익 컨센서스`, `{{ name }} consensus operating profit forecast`
+   - 확보: 매출·영업이익·순이익·EPS 컨센서스 (가능하면 3개 이상 추정치)
+   - **이 EPS로 Forward PER 계산** (현재가 ÷ FY+1·FY+2 EPS)
+
+3. **최근 영업동향·가이던스·이슈**
+   - 검색 예: `{{ name }} 1분기 실적 분석`, `{{ name }} 산업 사이클 2026`
+   - 확보: 회사 가이던스, 산업 사이클 위치, 경쟁사 동향, 핵심 사업부 모멘텀
+   - 위 5번 공시 timeline의 핵심 이벤트(공급계약·자사주·실적변동)와 교차 검증
+
+# 8. 분석 요청
+
+위 정량 데이터 + 7번에서 확보한 컨센서스·이벤트 컨텍스트로 다음을 산출:
 
 ## A. Bull / Base / Bear 3 시나리오 (향후 2-3년)
 
 각 시나리오에 대해:
 1. **거시·산업 가정** — 2-3 bullets (수요·공급·정책·환율 등 핵심 동인만)
-2. **회사 가정** — 매출 성장률, 영업이익률 변화, 순이익 추정 (FY+1, FY+2)
-3. **FY+2 EPS 추정**
-4. **적정 PER** — 글로벌 peer·역사 평균·성장률 감안 (왜 그 배수인지 한 줄 근거)
-5. **목표주가 = 추정 EPS × 적정 PER**
+2. **회사 가정** — 매출 성장률, 영업이익률 변화, 순이익 추정 (FY+1, FY+2). **WebSearch 컨센서스 명시·참고**
+3. **FY+1·FY+2 EPS 추정** (Base는 컨센서스에 가깝게, Bull/Bear는 ±편차 명시)
+4. **적정 PER** — 글로벌 peer·역사 5년 밴드(위 표)·성장률 감안 (왜 그 배수인지 한 줄 근거)
+5. **목표주가 = 추정 EPS × 적정 PER** + 이를 **Forward PER (현재가 ÷ 추정 EPS)** 와 비교
 
 ## B. 종합 판단
 
-| 시나리오 | FY+2 EPS | 적정 PER | 목표주가 | vs 현재가 |
-|---|---|---|---|---|
-| Bull | | | | |
-| Base | | | | |
-| Bear | | | | |
+| 시나리오 | FY+2 EPS | 적정 PER | 목표주가 | vs 현재가 | Forward PER (현재가÷EPS) |
+|---|---|---|---|---|---|
+| Bull | | | | | |
+| Base | | | | | |
+| Bear | | | | | |
 
-- **최종 의견**: (1) 현 주가의 시장 함의는 어느 시나리오에 가까운가? (2) 가장 큰 상방/하방 리스크는?
-- **합리적 매수 구간**: 원 ~ 원 (Bear 시나리오와 Base 사이)
+- **컨센서스 vs 시장 함의**: WebSearch로 받은 sell-side 평균 목표주가 vs 위 3 시나리오 어디에 가까운가
+- **최종 의견**: (1) 현 주가가 함의하는 시나리오 (2) 가장 큰 상방/하방 리스크
+- **합리적 관찰 구간**: 원 ~ 원 (Bear ~ Base)
+- **최근 공시 timeline 시사점**: 5번 공시 흐름이 위 시나리오 어느 쪽을 지지하는가
 
 ## C. 체크포인트 (향후 모니터링할 지표)
 
-- 가장 중요한 분기별 KPI 3-5개
+- 분기별 KPI 3-5개 + 임계치 (예: "MLCC 부문 OPM 15% 미만 시 Base→Bear 수정")
 
 # 출력 규칙
 

@@ -203,7 +203,7 @@ def test_builders_catalog_has_expected_names():
 
     assert set(builders.BUILDERS.keys()) == {
         "ticker_meta", "snapshot", "ratios", "growth",
-        "multiples_band", "dcf", "trend_report",
+        "multiples_band", "dcf", "trend_report", "filings",
     }
 
 

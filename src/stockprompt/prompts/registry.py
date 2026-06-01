@@ -42,7 +42,12 @@ _BUILDER_DATA_NEEDS: dict[str, set[str]] = {
     "multiples_band": {"financials", "shares", "prices"},
     "dcf":            {"financials", "shares", "prices"},
     "trend_report":   set(),  # KRX live, 캐시 불필요
+    "filings":        set(),  # DART live, 캐시 불필요
 }
+
+# 가격 데이터 freshness 임계치 (일). 0이면 캐시 마지막일이 오늘이 아닐 때마다 갱신 시도.
+# 휴일에는 KRX가 새 데이터 없어 캐시 변동 없지만 fetch는 1초 안 걸림.
+PRICES_MAX_STALE_DAYS = 0
 
 
 def _has_cached_data(ticker: str, kind: str) -> bool:
@@ -76,37 +81,69 @@ def _has_cached_data(ticker: str, kind: str) -> bool:
     return True
 
 
+def _is_prices_stale(ticker: str, max_days: int = PRICES_MAX_STALE_DAYS) -> bool:
+    """prices 캐시 마지막 거래일이 max_days 이상 오래됐는지."""
+    from datetime import date as _d, timedelta as _td
+
+    from stockprompt.storage import cache
+    df = cache.load("prices", ticker)
+    if df is None or df.empty:
+        return True  # no data → effectively stale, will be filled by missing-check
+    latest = df.index[-1].date()
+    return (_d.today() - latest).days > max_days
+
+
+def _refresh_prices(ticker: str) -> None:
+    """prices 캐시를 최신화 (DB·KRX 양쪽). stderr에 진행 알림."""
+    click.echo(f"ℹ️  {ticker}: 가격 캐시 오래됨 — 최신 시세 페치 중...", err=True)
+    try:
+        from stockprompt.services import ingest
+        n = ingest.ingest_prices(ticker)
+        click.echo(f"✓ {ticker} 가격 캐시 갱신 (+{n}행)", err=True)
+    except Exception as e:  # noqa: BLE001
+        click.echo(
+            f"⚠️  {ticker} 가격 갱신 실패 ({type(e).__name__}: {str(e)[:80]}) — "
+            "캐시된 데이터로 계속 진행", err=True,
+        )
+
+
 def _auto_fetch_if_missing(ticker: str, needs: list[str]) -> None:
     """프롬프트 실행 직전에 캐시 충분 여부 확인. 부족하면 `sp fetch all` 자동 호출.
 
     `needs:`에 나열된 각 빌더가 요구하는 캐시 종류를 합집합으로 모은 뒤
     하나라도 누락이면 ingest_all 한 번 호출. 이미 다 있으면 즉시 skip.
 
+    추가로 prices 캐시가 PRICES_MAX_STALE_DAYS 이상 오래됐으면 강제 갱신
+    (전체 ingest_all 아니라 가격만 — 빠르게).
+
     진행 상황은 stderr로 출력 → stdout(프롬프트 텍스트)을 파이프로 쓸 때 깨끗.
     """
     required: set[str] = set()
     for n in needs:
         required.update(_BUILDER_DATA_NEEDS.get(n, set()))
-    if not required:
-        return
-    missing = [k for k in required if not _has_cached_data(ticker, k)]
-    if not missing:
-        return
 
-    click.echo(
-        f"ℹ️  {ticker}: 캐시 누락 ({', '.join(missing)}) — 자동으로 받아옵니다 (1-2분 소요)...",
-        err=True,
-    )
-    try:
-        from stockprompt.services import ingest
+    # 1) 완전 누락된 캐시는 ingest_all 한 번에 처리
+    missing = [k for k in required if not _has_cached_data(ticker, k)] if required else []
+    if missing:
+        click.echo(
+            f"ℹ️  {ticker}: 캐시 누락 ({', '.join(missing)}) — 자동으로 받아옵니다 (1-2분 소요)...",
+            err=True,
+        )
+        try:
+            from stockprompt.services import ingest
 
-        ingest.ingest_all(ticker, years_back=5)
-    except Exception as e:  # noqa: BLE001
-        raise click.ClickException(
-            f"{ticker} 자동 fetch 실패 — {e}\n"
-            f"수동으로 시도: sp fetch all {ticker}"
-        ) from None
-    click.echo(f"✓ {ticker} 데이터 캐시 완료", err=True)
+            ingest.ingest_all(ticker, years_back=5)
+        except Exception as e:  # noqa: BLE001
+            raise click.ClickException(
+                f"{ticker} 자동 fetch 실패 — {e}\n"
+                f"수동으로 시도: sp fetch all {ticker}"
+            ) from None
+        click.echo(f"✓ {ticker} 데이터 캐시 완료", err=True)
+        return  # ingest_all이 prices도 받았으므로 staleness 체크 불필요
+
+    # 2) 캐시는 있으나 prices가 오래됐으면 가격만 빠르게 갱신
+    if "prices" in required and _is_prices_stale(ticker):
+        _refresh_prices(ticker)
 
 _TYPE_MAP: dict[str, Any] = {
     "int": int,

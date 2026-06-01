@@ -227,6 +227,84 @@ def build_trend_report(
     }
 
 
+# ---------- filings ----------
+
+# DART 카테고리 코드 → 한국어 라벨
+_FILINGS_CATEGORIES: dict[str, str] = {
+    "A": "정기",
+    "B": "주요사항",
+    "C": "발행",
+    "D": "지분",
+    "E": "기타",
+    "I": "거래소",
+}
+
+# 모멘텀·이벤트 관련 핵심 키워드 (report_nm에 포함되면 'highlight' 표시)
+_FILINGS_HIGHLIGHTS = [
+    "단일판매", "공급계약", "영업(잠정)실적", "잠정실적", "결산실적",
+    "유상증자", "무상증자", "현금배당", "주식배당", "자기주식취득", "자사주",
+    "분할", "합병", "사업의양수", "사업의양도", "공시정정",
+    "기업가치제고", "주요경영사항", "감사보고서제출",
+    "매출액또는손익구조30%",
+]
+
+
+def build_filings(
+    ticker: str, ctx: dict, *,
+    filings_months: int = 6,
+    **_opts,
+) -> dict[str, Any]:
+    """최근 N개월 공시를 DART 모든 카테고리에서 라이브 페치.
+
+    valuation·이벤트 분석에 필요한 거래소·주요사항·지분 공시까지 포함.
+    DB 캐시는 정기공시만 있을 수 있어서 항상 라이브로 받음 (응답 빠름).
+    """
+    from datetime import date as _d, timedelta as _td
+
+    from stockprompt.adapters import dart as dart_mod
+
+    end = _d.today()
+    start = end - _td(days=filings_months * 31)
+    start_s = start.strftime("%Y%m%d")
+    end_s = end.strftime("%Y%m%d")
+
+    rows: list[dict] = []
+    for kind, label in _FILINGS_CATEGORIES.items():
+        try:
+            df = dart_mod.list_filings(ticker, start=start_s, end=end_s, kind=kind)
+        except Exception:  # noqa: BLE001
+            continue
+        if df is None or df.empty:
+            continue
+        for _, r in df.iterrows():
+            nm = str(r.get("report_nm", "")).strip()
+            rcept_dt = str(r.get("rcept_dt", "")).strip()
+            # YYYY-MM-DD 표준화
+            if len(rcept_dt) == 8 and rcept_dt.isdigit():
+                rcept_dt = f"{rcept_dt[:4]}-{rcept_dt[4:6]}-{rcept_dt[6:8]}"
+            highlight = any(kw in nm for kw in _FILINGS_HIGHLIGHTS)
+            rows.append({
+                "rcept_dt": rcept_dt,
+                "category": label,
+                "report_nm": nm,
+                "flr_nm": str(r.get("flr_nm", "")).strip(),
+                "highlight": highlight,
+            })
+
+    # 일자 desc + highlight 우선
+    rows.sort(key=lambda x: (x["rcept_dt"], x["highlight"]), reverse=True)
+
+    return {
+        "filings_rows": rows,
+        "filings_highlights": [r for r in rows if r["highlight"]],
+        "filings_period": {
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "months": filings_months,
+        },
+    }
+
+
 # ---------- catalog ----------
 
 BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
@@ -237,6 +315,7 @@ BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
     "multiples_band": build_multiples_band,
     "dcf": build_dcf,
     "trend_report": build_trend_report,
+    "filings": build_filings,
 }
 
 
