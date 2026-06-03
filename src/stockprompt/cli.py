@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+import sys
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8")
+
 import click
 import pandas as pd
 from rich.console import Console
@@ -18,7 +24,7 @@ from stockprompt.services.valuation import multiples as mult_mod
 from stockprompt.storage import cache
 from stockprompt.storage.db import connection, init_db
 
-console = Console()
+console = Console(legacy_windows=False)
 
 
 @click.group()
