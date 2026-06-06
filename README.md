@@ -396,9 +396,27 @@ AGENTS.md의 stockprompt 섹션은 marker 사이만 자동 교체되므로, 다�
 
 ---
 
-## 새 프롬프트 직접 만들기 (Python 안 써도 됨)
+## 새 프롬프트 만들기
 
-`src/stockprompt/prompts/templates/내프롬프트.md.j2` 파일을 만들면 끝:
+> 💡 **비개발자라면 [PROMPT_GUIDE.md](PROMPT_GUIDE.md) 먼저 읽으세요** — 자연어 4개 명령으로 모든 흐름이 처리됩니다 (Git·Jinja2 일절 안 씁니다).
+
+자연어 한 줄로 끝:
+
+```
+프롬프트 추가해줘 — 배당수익률 비교
+```
+
+→ Claude가 자동으로 파일 작성·검증·sync. 만족스러우면:
+
+```
+친구들과 공유해줘
+```
+
+→ git push까지 자동 (시크릿·캐시 자동 점검). 친구들은 `"업데이트해줘"` 한 줄로 받음.
+
+### 직접 .md.j2 파일 쓰는 법 (고급)
+
+`prompts/templates/내프롬프트.md.j2` 파일을 만들면 끝:
 
 ```jinja
 ---
