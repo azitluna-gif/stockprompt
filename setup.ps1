@@ -23,7 +23,7 @@ Write-Host ""
 $PythonBin = $null
 
 # Windows 'py' launcher 우선 시도 (Python.org 설치 시 기본)
-$pyVersions = @("3.13", "3.12", "3.11")
+$pyVersions = @("3.14", "3.13", "3.12", "3.11")
 foreach ($ver in $pyVersions) {
     try {
         $result = & py "-$ver" --version 2>$null
@@ -39,18 +39,18 @@ foreach ($ver in $pyVersions) {
 if (-not $PythonBin) {
     try {
         $v = & python -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>$null
-        if ($v -in @("3.13", "3.12", "3.11")) {
+        if ($v -in @("3.14", "3.13", "3.12", "3.11")) {
             $PythonBin = "python"
             Write-Host "✓ Python $v 발견 (python)" -ForegroundColor Green
         }
     } catch {}
 }
 
-if (-not $PythonBin) {
-    Write-Host "✗ Python 3.11 이상이 필요합니다." -ForegroundColor Red
-    Write-Host "  https://www.python.org/downloads/ 에서 설치 (설치 시 'Add Python to PATH' 체크)"
-    exit 1
-}
+#if (-not $PythonBin) {
+#    Write-Host "✗ Python 3.11 이상이 필요합니다." -ForegroundColor Red
+#    Write-Host "  https://www.python.org/downloads/ 에서 설치 (설치 시 'Add Python to PATH' 체크)"
+#    exit 1
+#}
 
 # --- 2. 가상환경 ---
 if (Test-Path ".venv") {
