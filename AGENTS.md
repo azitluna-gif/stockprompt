@@ -101,7 +101,7 @@
 ### 두 달 연속 안정 상승 + 가속 + 표편 작은 종목 N개 자동 선정 후 3단계 분석 (이유·요약·지속성)
 - **자연어 트리거**: "안정 상승 종목 발굴", "두 달 연속 상승", "안정적 상승주", "꾸준한 상승주", "두 달 안정적 상승 종목", "스테이블 업트렌드"
 - **명령**: `sp prompt stable_uptrend <ticker> [--markets KOSPI]`
-- **옵션**: `--months-back` (기본 2), `--top-n` (기본 7), `--min-change-pct` (기본 10.0), `--markets` (기본 KOSPI,KOSDAQ)
+- **옵션**: `--months-back` (기본 2), `--top-n` (기본 7), `--min-change-pct` (기본 10.0), `--markets` (기본 KOSPI,KOSDAQ), `--filings-months` (기본 3), `--filings-per-ticker` (기본 8), `--skip-filings`
 - **동작**: stdout으로 받은 프롬프트의 분석 요청 섹션에 따라 응답.
 
 

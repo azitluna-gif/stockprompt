@@ -285,6 +285,9 @@ sp prompt stable_uptrend <ticker> [--markets KOSPI]
 - `--top-n` (기본 `7`) — 상위 N개 (기본 7)
 - `--min-change-pct` (기본 `10.0`) — 각 월 최소 등락률 (%). 스팩·소형주 자동 제외
 - `--markets` (기본 `KOSPI,KOSDAQ`, 선택지: KOSPI/KOSDAQ/KOSPI,KOSDAQ) — 분석 시장
+- `--filings-months` (기본 `3`) — 각 종목 DART 공시 조회 개월 (기본 3)
+- `--filings-per-ticker` (기본 `8`) — 각 종목 공시 표시 건수 (highlight 우선)
+- `--skip-filings` (flag (on/off)) — DART 공시 fetch 건너뛰기 (속도 우선)
 
 **원본 템플릿**: [`src/stockprompt/prompts/templates/stable_uptrend.md.j2`](src/stockprompt/prompts/templates/stable_uptrend.md.j2)
 

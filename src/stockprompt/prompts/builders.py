@@ -437,15 +437,23 @@ def build_stable_uptrend_screening(
     top_n: int = 7,
     min_change_pct: float = 10.0,
     markets: str = "KOSPI,KOSDAQ",
+    filings_months: int = 3,
+    filings_per_ticker: int = 8,
+    skip_filings: bool = False,
     **_opts,
 ) -> dict[str, Any]:
-    """안정 상승 종목 선정: 최근 N개월 연속 양수 상승 + 표준편차 작은 상위 N개.
+    """안정 상승 종목 선정 + 종목별 DART 공시 자동 fetch.
 
-    데이터 소스: KRX `get_market_price_change_by_ticker` (KRX_ID/PW 필요).
+    데이터 소스: KRX `get_market_price_change_by_ticker` (KRX_ID/PW 필요),
+    DART `list_filings` (DART_API_KEY 필요).
+
     필터:
       1. 두(N) 달 모두 등락률 >= min_change_pct (기본 0%)
       2. 최근 달 등락률 > 직전 달 등락률 (가속)
       3. 표준편차 ascending (안정적 상승 우선)
+
+    공시: 선정 종목별로 `filings_months`개월 공시를 받아 highlight 우선
+    `filings_per_ticker`건까지 추림. DART 실패 시 해당 종목만 빈 리스트로 fallback.
     """
     import numpy as np
     from pykrx import stock
@@ -514,6 +522,50 @@ def build_stable_uptrend_screening(
             row[lbl] = round(float(r[f"chg_{lbl}"]), 2)
         rows.append(row)
 
+    # 6) 선정 종목별 DART 공시 자동 fetch (highlight 우선 N건)
+    filings_by_ticker: dict[str, list[dict[str, Any]]] = {}
+    filings_errors: dict[str, str] = {}
+    if not skip_filings and rows:
+        from datetime import date as _d, timedelta as _td
+
+        from stockprompt.adapters import dart as dart_mod
+
+        end_dt = _d.today()
+        start_dt = end_dt - _td(days=filings_months * 31)
+        start_s = start_dt.strftime("%Y%m%d")
+        end_s = end_dt.strftime("%Y%m%d")
+
+        for row in rows:
+            tkr = row["ticker"]
+            tkr_rows: list[dict[str, Any]] = []
+            try:
+                for kind, label in _FILINGS_CATEGORIES.items():
+                    try:
+                        df_f = dart_mod.list_filings(tkr, start=start_s, end=end_s, kind=kind)
+                    except Exception:  # noqa: BLE001
+                        continue
+                    if df_f is None or df_f.empty:
+                        continue
+                    for _, fr in df_f.iterrows():
+                        nm = str(fr.get("report_nm", "")).strip()
+                        rcept = str(fr.get("rcept_dt", "")).strip()
+                        if len(rcept) == 8 and rcept.isdigit():
+                            rcept = f"{rcept[:4]}-{rcept[4:6]}-{rcept[6:8]}"
+                        tkr_rows.append({
+                            "rcept_dt": rcept,
+                            "category": label,
+                            "report_nm": nm,
+                            "highlight": any(kw in nm for kw in _FILINGS_HIGHLIGHTS),
+                        })
+            except Exception as e:  # noqa: BLE001
+                filings_errors[tkr] = f"{type(e).__name__}: {str(e)[:80]}"
+                filings_by_ticker[tkr] = []
+                continue
+
+            # highlight 우선 + 최신 우선, 상위 N건
+            tkr_rows.sort(key=lambda x: (x["highlight"], x["rcept_dt"]), reverse=True)
+            filings_by_ticker[tkr] = tkr_rows[:filings_per_ticker]
+
     return {
         "stable_uptrend_rows": rows,
         "stable_uptrend_period": {
@@ -524,7 +576,10 @@ def build_stable_uptrend_screening(
             "top_n": top_n,
             "min_change_pct": min_change_pct,
             "markets": market_list,
+            "filings_months": filings_months,
         },
+        "stable_uptrend_filings": filings_by_ticker,
+        "stable_uptrend_filings_errors": filings_errors,
     }
 
 
