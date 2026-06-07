@@ -1,0 +1,91 @@
+---
+description: 평단가 + 진입일 기반 손절/트레일링 청산 트리거 체크. 손실구간은 평단 -10% OR 지수 대비 상대 -10%, 이익구간은 진입 후 최고점 대비 지수 대비 상대 -10% 룰.
+triggers:
+  - "손절 체크"
+  - "손절가 계산"
+  - "트레일링 스톱"
+  - "트레일링 청산"
+  - "stop loss check"
+  - "지수 대비 손절"
+needs: [ticker_meta, stop_loss_check]
+options:
+  entry: { default: 0.0, type: float, help: "평단가 (원) — 필수" }
+  entry-date: { default: "", type: str, help: "진입일 YYYY-MM-DD — 필수" }
+  index-code: { default: "1001", choices: ["1001", "2001", "1028", "2203"], help: "기준 지수 (1001=코스피, 2001=코스닥, 1028=코스피200, 2203=코스닥150)" }
+  threshold-pct: { default: 10.0, type: float, help: "트리거 임계 손실률 (%, 기본 10)" }
+---
+당신은 추세 추종 보유자 진단 분석가입니다. 본 분석은 매수/매도 추천이 아닌 **사전 약속된 손절 룰 도달 여부 확인**입니다.
+
+# 손절 / 트레일링 청산 체크 — {{ name }} ({{ ticker }})
+
+## 0. 진입 조건
+
+- **종목**: {{ name }} ({{ ticker }}) · {{ market }}
+- **평단**: {{ "{:,.0f}".format(stop_loss.entry_price) }} 원
+- **진입일**: {{ stop_loss.entry_date_input }} (실제 첫 거래일 {{ stop_loss.entry_date_actual }})
+- **기준 지수**: {{ stop_loss.index_name }} ({{ stop_loss.index_code }})
+- **임계 손실률**: -{{ stop_loss.threshold_pct }}%
+
+## 1. 현재 손익 — {{ stop_loss.current_date }} 기준
+
+| 항목 | 진입 | 현재 | 등락 (%) |
+|---|---|---|---|
+| 종목 {{ name }} | {{ "{:,.0f}".format(stop_loss.entry_price) }} | {{ "{:,.2f}".format(stop_loss.current_price) }} | {{ stop_loss.stock_return_pct }}% |
+| 지수 {{ stop_loss.index_name }} | {{ stop_loss.index_entry }} | {{ stop_loss.index_current }} | {{ stop_loss.index_return_pct }}% |
+| **상대 (종목 - 지수)** | — | — | **{{ stop_loss.entry_relative_pct }}%** |
+
+**상태**: {% if stop_loss.state == "profit" %}🟢 이익 구간 (현재가 ≥ 평단){% else %}🔴 손실 구간 (현재가 < 평단){% endif %}
+
+## 2. 진입 후 최고가 + 트레일링 상대 수익률
+
+| 항목 | 최고점 ({{ stop_loss.peak_date }}) | 현재 ({{ stop_loss.current_date }}) | 변동 (%) |
+|---|---|---|---|
+| 종목 {{ name }} | {{ "{:,.2f}".format(stop_loss.peak_price) }} | {{ "{:,.2f}".format(stop_loss.current_price) }} | {{ stop_loss.peak_to_now_stock_pct }}% |
+| 지수 {{ stop_loss.index_name }} | {{ stop_loss.peak_index }} | {{ stop_loss.index_current }} | {{ stop_loss.peak_to_now_index_pct }}% |
+| **트레일링 상대 (종목 - 지수)** | — | — | **{{ stop_loss.peak_relative_pct }}%** |
+
+## 3. 트리거 판정
+
+{% if stop_loss.triggers %}
+**🔔 트리거 발동:**
+{% for t in stop_loss.triggers %}
+- {{ t }}
+{% endfor %}
+
+**권고**: {{ stop_loss.recommendation }}
+{% else %}
+**권고**: {{ stop_loss.recommendation }}
+
+(임계 -{{ stop_loss.threshold_pct }}%에 도달한 룰이 없음)
+{% endif %}
+
+## 4. LLM 추가 해석 요청
+
+위 정량 결과에 더해 다음을 검토하세요:
+
+### a) 시장 컨텍스트
+- 오늘 시장 전체 분위기는? (지수 단순 등락률 외 외국인/기관 수급, VIX, 환율)
+- 종목 섹터의 단기 모멘텀이 살아있는지 (예: 반도체·2차전지·방산 등)
+
+### b) 종목 자체 시그널
+- DART 공시 직전 1-2개월 모멘텀 변화 (잠정실적·단일판매·자기주식취득 등)
+- 추세 단계 (정배열/역배열) — 가능하면 WebSearch나 sp analyze trend로 확인 권장
+- 거래량 폭증·이상치 여부
+
+### c) 룰 적용 시 주의
+- 트리거 발동했어도 **장중 급반전 가능성**: 한 번에 -10% 도달했는지, 며칠에 걸쳐 도달했는지 구분
+- 트리거 미발동인데 **명백한 추세 훼손 시그널** (5MA·20MA 데드크로스, 외국인 5일 연속 순매도)이 보이면 별도 경고
+- 평단이 분할매수·물타기 결과일 때 — 본 룰은 그 평단 기준이므로 OK
+
+### d) 다음 행동 후보
+- 🟢 트리거 없음 + 추세 양호 → 보유 유지, 다음 점검 시기 (1주일 후 또는 -5% 부근 도달 시)
+- 🟡 트레일링 트리거 발동 → 분할 청산 (50% / 30% / 20% 식) 또는 전량 청산 선택지 비교
+- 🔴 손절 트리거 발동 → 즉시 청산 vs 다음 거래일 시초 청산 비교 (이번 케이스 어느 쪽이 적절한지)
+
+## 출력 규칙
+
+- 한국어 Markdown
+- **매수/매도 추천 표현 자제** — "관찰", "함의", "트리거 도달", "분할 청산 검토" 등 사용
+- 데이터 없으면 "(추정)" 명시
+- 정량 근거 (% 차이·기준일·임계치) 명시
+- 마지막에 면책 한 줄: "본 분석은 사전 약속된 룰의 도달 여부 점검이며 매수/매도 추천이 아닙니다."

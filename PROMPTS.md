@@ -7,7 +7,7 @@
 >
 > 새 프롬프트 만들고 싶다면 → `PROMPT_GUIDE.md` 참고.
 
-**현재 등록된 프롬프트**: 14개 · 마지막 갱신: 2026-06-07
+**현재 등록된 프롬프트**: 15개 · 마지막 갱신: 2026-06-07
 
 ## 한눈에 보기
 
@@ -24,6 +24,7 @@
 | `sample` | 종목 핵심 지표 한 줄 평가 | <종목명/티커> 한 줄 평가 |
 | `screening` | 바텀업 주간 스크리닝 - 후보 지속가능성 5축 분류 | 후보 발굴 |
 | `stable_uptrend` | 두 달 연속 안정 상승 + 가속 + 표편 작은 종목 N개 자동 선정 후 3단계 분석 (이유·요약·지속성) | 안정 상승 종목 발굴 |
+| `stop_loss_check` | 평단가 + 진입일 기반 손절/트레일링 청산 트리거 체크. 손실구간은 평단 -10% OR 지수 대비 상대 -1... | 손절 체크 |
 | `trend` | 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단 | <종목명/티커> 추세 분석 |
 | `us_to_kr_pulse` | 미국장 일간 스캔(S&P 500 + NASDAQ-100) → 섹터·테마 강세 분석 + 한국장 다음 거래일 시... | 미국장 스캔 |
 | `valuation` | 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야) | <종목명/티커> 밸류에이션 |
@@ -343,7 +344,33 @@ sp prompt stable_uptrend <ticker> [--markets KOSPI]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/stable_uptrend.md.j2`](src/stockprompt/prompts/templates/stable_uptrend.md.j2)
 
 
-### 12. `trend` — 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
+### 12. `stop_loss_check` — 평단가 + 진입일 기반 손절/트레일링 청산 트리거 체크. 손실구간은 평단 -10% OR 지수 대비 상대 -10%, 이익구간은 진입 후 최고점 대비 지수 대비 상대 -10% 룰.
+
+**자연어 호출 예시**:
+- "손절 체크"
+- "손절가 계산"
+- "트레일링 스톱"
+- "트레일링 청산"
+- "stop loss check"
+- "지수 대비 손절"
+
+**CLI 직접 호출**:
+```bash
+sp prompt stop_loss_check <ticker> [--index-code 1001]
+```
+
+**사용하는 데이터**: `ticker_meta` (종목명·시장·기준일), `stop_loss_check`
+
+**옵션**:
+- `--entry` (기본 `0.0`) — 평단가 (원) — 필수
+- `--entry-date` (기본 ``) — 진입일 YYYY-MM-DD — 필수
+- `--index-code` (기본 `1001`, 선택지: 1001/2001/1028/2203) — 기준 지수 (1001=코스피, 2001=코스닥, 1028=코스피200, 2203=코스닥150)
+- `--threshold-pct` (기본 `10.0`) — 트리거 임계 손실률 (%, 기본 10)
+
+**원본 템플릿**: [`src/stockprompt/prompts/templates/stop_loss_check.md.j2`](src/stockprompt/prompts/templates/stop_loss_check.md.j2)
+
+
+### 13. `trend` — 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
 
 **자연어 호출 예시**:
 - "<종목명/티커> 추세 분석"
@@ -368,7 +395,7 @@ sp prompt trend <ticker> [--days ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/trend.md.j2`](src/stockprompt/prompts/templates/trend.md.j2)
 
 
-### 13. `us_to_kr_pulse` — 미국장 일간 스캔(S&P 500 + NASDAQ-100) → 섹터·테마 강세 분석 + 한국장 다음 거래일 시나리오 매핑
+### 14. `us_to_kr_pulse` — 미국장 일간 스캔(S&P 500 + NASDAQ-100) → 섹터·테마 강세 분석 + 한국장 다음 거래일 시나리오 매핑
 
 **자연어 호출 예시**:
 - "미국장 스캔"
@@ -394,7 +421,7 @@ sp prompt us_to_kr_pulse <ticker> [--target-date ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/us_to_kr_pulse.md.j2`](src/stockprompt/prompts/templates/us_to_kr_pulse.md.j2)
 
 
-### 14. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
+### 15. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
 
 **자연어 호출 예시**:
 - "<종목명/티커> 밸류에이션"

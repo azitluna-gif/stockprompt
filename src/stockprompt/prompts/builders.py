@@ -973,6 +973,166 @@ def build_kr_overnight_signals(
     }
 
 
+# ---------- 손절 체크 (평단 + 지수 대비 상대 수익률) ----------
+
+_INDEX_NAME_MAP: dict[str, str] = {
+    "1001": "코스피",
+    "2001": "코스닥",
+    "1028": "코스피200",
+    "2203": "코스닥150",
+}
+
+
+def build_stop_loss_check(
+    ticker: str, ctx: dict, *,
+    entry: float | None = None,
+    entry_date: str | None = None,
+    index_code: str = "1001",
+    threshold_pct: float = 10.0,
+    **_opts,
+) -> dict[str, Any]:
+    """평단가 + 진입일 + 지수 대비 상대 수익률로 손절/트레일링 트리거 판정.
+
+    규칙:
+    - 손실 구간 (현재가 < 평단): `평단 -threshold%` OR `진입후 (종목-지수) 상대 -threshold%`
+      중 어느 하나라도 발동 시 손절 검토
+    - 이익 구간 (현재가 ≥ 평단): 진입 후 최고가 시점부터 `(종목-지수) 상대 -threshold%`
+      트레일링 청산 검토
+    """
+    if entry is None or not entry_date:
+        raise ValueError(
+            "--entry (평단가) 와 --entry-date (YYYY-MM-DD) 둘 다 필수"
+        )
+
+    from datetime import date as _d, timedelta as _td
+    from pykrx import stock as _stock
+
+    entry_dt = _d.fromisoformat(entry_date)
+    today = _d.today()
+    if entry_dt >= today:
+        raise ValueError(f"진입일({entry_date})이 오늘 이전이어야 합니다.")
+
+    # 1) 종목 일봉
+    start_s = (entry_dt - _td(days=5)).strftime("%Y-%m-%d")
+    end_s = today.strftime("%Y-%m-%d")
+    daily = krx_mod.get_ohlcv(ticker, start_s, end_s)
+    if daily is None or daily.empty:
+        raise ValueError(f"{ticker}: 일봉 데이터 없음")
+    # 진입일 이상 데이터만
+    daily = daily[daily.index >= pd.Timestamp(entry_dt)]
+    if daily.empty:
+        raise ValueError(f"{ticker}: 진입일({entry_date}) 이후 일봉 없음")
+
+    # 2) 지수 일봉
+    idx_df = _stock.get_index_ohlcv_by_date(
+        (entry_dt - _td(days=5)).strftime("%Y%m%d"),
+        today.strftime("%Y%m%d"),
+        index_code,
+    )
+    if idx_df is None or idx_df.empty:
+        raise ValueError(f"인덱스 {index_code} 데이터 없음")
+    idx_df = idx_df[idx_df.index >= pd.Timestamp(entry_dt)]
+    if idx_df.empty:
+        raise ValueError(f"인덱스 {index_code} 진입일 이후 데이터 없음")
+
+    # 3) 기준값 — 진입일 첫 거래일 종가
+    entry_actual_date = daily.index[0].strftime("%Y-%m-%d")
+    entry_idx_close = float(idx_df.iloc[0]["종가"])
+
+    # 4) 현재값
+    current_price = float(daily.iloc[-1]["close"])
+    current_idx_close = float(idx_df.iloc[-1]["종가"])
+    current_date = daily.index[-1].strftime("%Y-%m-%d")
+
+    # 5) 진입 기준 수익률
+    stock_return = (current_price - float(entry)) / float(entry) * 100
+    index_return = (current_idx_close - entry_idx_close) / entry_idx_close * 100
+    entry_relative = stock_return - index_return
+
+    # 6) 진입 후 최고가 (종가 기준) + 그날 지수
+    peak_idx_pos = daily["close"].idxmax()
+    peak_price = float(daily.loc[peak_idx_pos, "close"])
+    peak_date = peak_idx_pos.strftime("%Y-%m-%d")
+    if peak_idx_pos in idx_df.index:
+        peak_idx_close = float(idx_df.loc[peak_idx_pos, "종가"])
+    else:
+        # 가장 가까운 이전 영업일
+        prior = idx_df[idx_df.index <= peak_idx_pos]
+        peak_idx_close = float(prior.iloc[-1]["종가"]) if not prior.empty else entry_idx_close
+
+    # 7) 트레일링 (최고가 기준 종목 변동 vs 지수 변동)
+    peak_stock_pct = (current_price - peak_price) / peak_price * 100
+    peak_index_pct = (current_idx_close - peak_idx_close) / peak_idx_close * 100
+    peak_relative = peak_stock_pct - peak_index_pct
+
+    # 8) 트리거 판정
+    in_profit = current_price >= float(entry)
+    had_profit_phase = peak_price >= float(entry)  # 한 번이라도 이익 본 적 있음
+    triggers: list[str] = []
+    if in_profit:
+        # 현재 이익 구간: 트레일링만 활성 룰
+        if peak_relative <= -threshold_pct:
+            triggers.append(
+                f"트레일링: 최고점({peak_date}, {peak_price:,.0f}) 대비 "
+                f"상대 수익률 {peak_relative:+.2f}% (임계 -{threshold_pct}%)"
+            )
+        state = "profit"
+    else:
+        # 현재 손실 구간: 평단 절대 -threshold% 또는 진입 상대 -threshold%
+        if stock_return <= -threshold_pct:
+            triggers.append(
+                f"평단 손절: 평단 {entry:,.0f} → 현재 {current_price:,.0f} "
+                f"({stock_return:+.2f}%, 임계 -{threshold_pct}%)"
+            )
+        if entry_relative <= -threshold_pct:
+            triggers.append(
+                f"진입 상대 손절: 종목 {stock_return:+.2f}% vs 지수 {index_return:+.2f}% "
+                f"= 상대 {entry_relative:+.2f}% (임계 -{threshold_pct}%)"
+            )
+        # 추가: 한 번 이익 봤다가 다시 손실로 빠진 케이스 — 트레일링 임계 도달 여부도 표시
+        if had_profit_phase and peak_relative <= -threshold_pct:
+            triggers.append(
+                f"트레일링 임계 (참고): 이익 본 적 있음 (peak {peak_price:,.0f} > 평단 "
+                f"{entry:,.0f}) → 최고점 대비 상대 {peak_relative:+.2f}% — "
+                f"이익 구간 동안 이미 청산했어야 할 시그널"
+            )
+        state = "loss"
+
+    if triggers:
+        recommendation = "🔴 손절/청산 검토" if state == "loss" else "🟡 트레일링 청산 검토"
+    else:
+        recommendation = "🟢 보유 유지 — 트리거 없음"
+
+    return {
+        "stop_loss": {
+            "ticker": ticker,
+            "name": ctx.get("name", ticker),
+            "entry_price": float(entry),
+            "entry_date_input": entry_date,
+            "entry_date_actual": entry_actual_date,
+            "current_price": round(current_price, 2),
+            "current_date": current_date,
+            "stock_return_pct": round(stock_return, 2),
+            "index_code": index_code,
+            "index_name": _INDEX_NAME_MAP.get(index_code, index_code),
+            "index_entry": round(entry_idx_close, 2),
+            "index_current": round(current_idx_close, 2),
+            "index_return_pct": round(index_return, 2),
+            "entry_relative_pct": round(entry_relative, 2),
+            "peak_price": round(peak_price, 2),
+            "peak_date": peak_date,
+            "peak_index": round(peak_idx_close, 2),
+            "peak_to_now_stock_pct": round(peak_stock_pct, 2),
+            "peak_to_now_index_pct": round(peak_index_pct, 2),
+            "peak_relative_pct": round(peak_relative, 2),
+            "state": state,
+            "threshold_pct": threshold_pct,
+            "triggers": triggers,
+            "recommendation": recommendation,
+        }
+    }
+
+
 # ---------- catalog ----------
 
 BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
@@ -990,6 +1150,7 @@ BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
     "market_adr": build_market_adr,
     "market_indices": build_market_indices,
     "kr_overnight_signals": build_kr_overnight_signals,
+    "stop_loss_check": build_stop_loss_check,
 }
 
 
