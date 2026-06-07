@@ -1,8 +1,8 @@
 # stockprompt 빠른 시작 — Windows 🪟
 
-완전 처음이라도 따라하면 됩니다. **약 40분**.
+완전 처음이라도 따라하면 됩니다. **약 30분** (GitHub CLI 단계 제거됨).
 
-목표: Claude Desktop 앱에서 자연어로 "삼성전자 밸류에이션" 같이 한 줄 치면 끝.
+목표: Claude Desktop 또는 Codex 앱에서 자연어로 "삼성전자 밸류에이션" 같이 한 줄 치면 끝.
 
 ---
 
@@ -16,10 +16,12 @@
 
 ---
 
-## 2️⃣ Git 설치
+## 2️⃣ Git 설치 (GitHub 인증 자동 처리 포함)
 
 1. https://git-scm.com/download/win 접속 → 자동 다운로드
 2. 인스톨러 실행 → 다음 다음 다음... 기본값으로 계속 클릭 → 완료
+
+> 💡 **Git Credential Manager가 같이 깔립니다** — 6️⃣단계에서 `git clone` 실행 시 자동으로 브라우저가 열려서 GitHub 로그인하게 안내해줍니다. 별도 토큰 발급 불필요.
 
 ---
 
@@ -46,7 +48,7 @@ stockprompt는 두 가지 AI 도구에서 동일하게 동작합니다. 선호�
 
 `Win + R` → `powershell` 입력 → Enter
 
-파란 창이 뜨면 OK. 무서워하지 마세요, 8번까지만 쓰고 그 다음은 Claude Desktop GUI로 갑니다.
+파란 창이 뜨면 OK. 무서워하지 마세요, 7번까지만 쓰고 그 다음은 GUI (Claude Desktop 또는 Codex)로 갑니다.
 
 ---
 
@@ -62,35 +64,9 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 
 ---
 
-## 6️⃣ GitHub CLI 설치 + 로그인
+## 6️⃣ stockprompt 받기 (GitHub 로그인 자동)
 
-GitHub private repo 접근용. 설치 (Git 같이 설치됐다면 건너뛰기 가능):
-
-```
-winget install --id GitHub.cli
-```
-
-설치 끝나면 새 PowerShell 창 열고 (PATH 갱신) 로그인:
-
-```
-gh auth login
-```
-
-순서대로:
-- "GitHub.com" → Enter
-- "HTTPS" → Enter
-- "Login with a web browser" → Enter
-- 화면에 뜨는 **8자리 코드 복사** (예: `ABCD-1234`)
-- Enter 누르면 브라우저 열림 → 코드 붙여넣기 → **Authorize**
-- 터미널에 "Logged in" 메시지 뜨면 성공
-
-> ⚠️ logicalbeat/stockprompt 에 collaborator로 초대되어 있어야 합니다. 초대 이메일이 안 왔으면 엘비에게 문의.
-
----
-
-## 7️⃣ stockprompt 받기
-
-> ⚠️ **반드시 한 줄씩 따로 실행**. 4줄을 한꺼번에 복사해서 붙여넣으면 git clone이 username 묻는 자리에 다음 명령이 입력됩니다.
+> ⚠️ **반드시 한 줄씩 따로 실행**. 한꺼번에 paste하면 인증 프롬프트에 다음 명령이 입력되는 사고 발생.
 
 먼저 홈 폴더로:
 
@@ -98,11 +74,22 @@ gh auth login
 cd ~
 ```
 
-clone (이 명령 끝나길 기다리세요. 인증 프롬프트가 뜨면 6️⃣ 안 한 것 → `gh auth login` 다시 하세요. 명령어를 거기 타이핑하지 말 것):
+clone 명령 실행:
 
 ```
 git clone https://github.com/logicalbeat/stockprompt.git
 ```
+
+→ **처음이라면** 자동으로 브라우저가 열림:
+1. GitHub 로그인 페이지가 열림 (이미 로그인돼있으면 바로 다음 단계로)
+2. **"Authorize git-ecosystem"** 버튼 클릭
+3. 브라우저에 "Authentication Succeeded" 표시
+4. PowerShell로 돌아오면 clone 자동 진행
+5. 다음번부터는 자동 로그인 (토큰이 Windows 자격 증명 관리자에 저장)
+
+> ⚠️ logicalbeat/stockprompt 에 collaborator로 초대되어 있어야 함. 초대 이메일이 안 왔으면 엘비에게 문의.
+
+> 💡 **혹시 인증창 안 뜨고 username/password 묻는다면** — Git Credential Manager가 비활성화된 상태. PowerShell에서 `git config --global credential.helper manager-core` 실행 후 다시 시도.
 
 폴더로 이동:
 
@@ -120,7 +107,7 @@ cd stockprompt
 
 ---
 
-## 8️⃣ API 키 발급 (둘 다 무료, 둘 다 필수)
+## 7️⃣ API 키 발급 (둘 다 무료, 둘 다 필수)
 
 stockprompt가 데이터 가져오려면 두 곳 계정·키가 필요해요. 둘 다 무료, 가입 5분.
 
@@ -156,7 +143,7 @@ KRX_PW=<KRX 비밀번호>
 
 ---
 
-## 9️⃣ AI 도구에 stockprompt 폴더 추가
+## 8️⃣ AI 도구에 stockprompt 폴더 추가
 
 여기서부터는 GUI. PowerShell 안 써도 됩니다. 3️⃣에서 설치한 도구에 따라 분기:
 
@@ -182,7 +169,7 @@ KRX_PW=<KRX 비밀번호>
 
 ---
 
-## 🔟 첫 분석 실행
+## 9️⃣ 첫 분석 실행
 
 선택한 도구(Claude Desktop 또는 Codex)의 stockprompt 폴더 채팅창에 자연어로:
 
