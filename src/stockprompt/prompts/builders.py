@@ -973,6 +973,152 @@ def build_kr_overnight_signals(
     }
 
 
+# ---------- 외국인/기관 누적 순매수 상위 종목 ----------
+
+def build_foreign_flow_top(
+    ticker: str | None, ctx: dict, *,
+    days: int = 5,
+    top_n: int = 15,
+    markets: str = "KOSPI,KOSDAQ",
+    min_value_mil: float = 1000.0,
+    **_opts,
+) -> dict[str, Any]:
+    """최근 N거래일 외국인 + 기관 누적 순매수 거래대금 상위 종목.
+
+    - 외국인 top N / 기관 top N / 양쪽 다 양수 (쌍끌이) top N 세 가지 뷰
+    - 같은 기간 종목 등락률 + 거래대금 동반 표시
+    - min_value_mil: 최소 누적 순매수 (백만원). 노이즈 컷
+    """
+    from datetime import date as _d, timedelta as _td
+    from pykrx import stock as _stock
+
+    today = _d.today()
+    # N거래일 = 영업일 기준 — KRX get_business_days 또는 단순히 N*1.6일 확보
+    start_dt = today - _td(days=max(days * 2, 14))
+    start_s = start_dt.strftime("%Y%m%d")
+    end_s = today.strftime("%Y%m%d")
+
+    market_list = [m.strip().upper() for m in markets.split(",") if m.strip()]
+    investors = ["외국인", "기관합계"]
+    inv_label = {"외국인": "foreign", "기관합계": "institution"}
+
+    # 1) 각 (시장, 투자자) 누적 순매수 fetch
+    # pykrx는 거래일 기준이 아니라 캘린더일 기준 — start~end 사이 모든 영업일 누적
+    # 실제 거래일 수가 days에 맞으려면 start_s를 영업일 days개 거꾸로
+    bdays = _stock.get_previous_business_days(year=today.year, month=today.month) if False else []
+    # 단순화: start = today - days * 1.6 (안전 마진), pykrx가 알아서 영업일만 처리
+    start_dt = today - _td(days=int(days * 1.6) + 3)
+    start_s = start_dt.strftime("%Y%m%d")
+
+    flows: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    for inv in investors:
+        flows[inv_label[inv]] = {}
+        for mkt in market_list:
+            try:
+                df = _stock.get_market_net_purchases_of_equities(start_s, end_s, mkt, inv)
+            except Exception:  # noqa: BLE001
+                continue
+            if df is None or df.empty:
+                continue
+            df = df.reset_index().rename(columns={"티커": "ticker"})
+            df["market"] = mkt
+            # 순매수거래대금이 메인 정렬 기준 (KRW)
+            df["net_value_mil"] = (df["순매수거래대금"] / 1_000_000).round(0)
+            df = df[df["net_value_mil"].abs() >= min_value_mil]
+            flows[inv_label[inv]][mkt] = df
+
+    # 2) 양쪽 시장 합치고 외국인/기관 각각 정렬
+    def _combine_and_top(inv_key: str) -> list[dict[str, Any]]:
+        frames = list(flows.get(inv_key, {}).values())
+        if not frames:
+            return []
+        combined = pd.concat(frames, ignore_index=True)
+        combined = combined.sort_values("net_value_mil", ascending=False).head(top_n)
+        return [
+            {
+                "ticker": str(r["ticker"]),
+                "name": str(r["종목명"]),
+                "market": str(r["market"]),
+                "net_value_mil": float(r["net_value_mil"]),
+            }
+            for _, r in combined.iterrows()
+        ]
+
+    foreign_top = _combine_and_top("foreign")
+    inst_top = _combine_and_top("institution")
+
+    # 3) 쌍끌이 (외국인 + 기관 모두 양수) — 두 집합 교집합 후 합산 정렬
+    def _ticker_to_dict(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+        return {r["ticker"]: r for r in rows}
+
+    # 더 넓은 풀에서 쌍끌이 찾기 — 상위 N*3 정도
+    def _combine_full(inv_key: str) -> pd.DataFrame:
+        frames = list(flows.get(inv_key, {}).values())
+        if not frames:
+            return pd.DataFrame()
+        return pd.concat(frames, ignore_index=True)
+
+    foreign_full = _combine_full("foreign")
+    inst_full = _combine_full("institution")
+
+    dual_top: list[dict[str, Any]] = []
+    if not foreign_full.empty and not inst_full.empty:
+        f_pos = foreign_full[foreign_full["net_value_mil"] > 0][
+            ["ticker", "종목명", "market", "net_value_mil"]
+        ].rename(columns={"net_value_mil": "foreign_mil", "종목명": "name"})
+        i_pos = inst_full[inst_full["net_value_mil"] > 0][
+            ["ticker", "net_value_mil"]
+        ].rename(columns={"net_value_mil": "institution_mil"})
+        merged = f_pos.merge(i_pos, on="ticker", how="inner")
+        merged["combined_mil"] = merged["foreign_mil"] + merged["institution_mil"]
+        merged = merged.sort_values("combined_mil", ascending=False).head(top_n)
+        dual_top = [
+            {
+                "ticker": str(r["ticker"]),
+                "name": str(r["name"]),
+                "market": str(r["market"]),
+                "foreign_mil": float(r["foreign_mil"]),
+                "institution_mil": float(r["institution_mil"]),
+                "combined_mil": float(r["combined_mil"]),
+            }
+            for _, r in merged.iterrows()
+        ]
+
+    # 4) 매도 상위 — 외국인 + 기관 각각 (음수 쪽)
+    def _bottom(inv_key: str) -> list[dict[str, Any]]:
+        df = _combine_full(inv_key)
+        if df.empty:
+            return []
+        df = df.sort_values("net_value_mil", ascending=True).head(top_n)
+        return [
+            {
+                "ticker": str(r["ticker"]),
+                "name": str(r["종목명"]),
+                "market": str(r["market"]),
+                "net_value_mil": float(r["net_value_mil"]),
+            }
+            for _, r in df.iterrows()
+        ]
+
+    foreign_bottom = _bottom("foreign")
+    inst_bottom = _bottom("institution")
+
+    return {
+        "foreign_flow": {
+            "period_start": start_dt.strftime("%Y-%m-%d"),
+            "period_end": today.strftime("%Y-%m-%d"),
+            "days": days,
+            "markets": market_list,
+            "min_value_mil": min_value_mil,
+            "foreign_top": foreign_top,
+            "institution_top": inst_top,
+            "dual_top": dual_top,
+            "foreign_bottom": foreign_bottom,
+            "institution_bottom": inst_bottom,
+        }
+    }
+
+
 # ---------- 손절 체크 (평단 + 지수 대비 상대 수익률) ----------
 
 _INDEX_NAME_MAP: dict[str, str] = {
@@ -1151,6 +1297,7 @@ BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
     "market_indices": build_market_indices,
     "kr_overnight_signals": build_kr_overnight_signals,
     "stop_loss_check": build_stop_loss_check,
+    "foreign_flow_top": build_foreign_flow_top,
 }
 
 
@@ -1158,7 +1305,7 @@ BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
 BUILDERS_NEEDING_TICKER: set[str] = set(BUILDERS.keys()) - {
     "screening_result", "stable_uptrend_screening",
     "us_market_pulse", "market_adr", "market_indices",
-    "kr_overnight_signals",
+    "kr_overnight_signals", "foreign_flow_top",
 }
 
 

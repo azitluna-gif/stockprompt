@@ -7,7 +7,7 @@
 >
 > 새 프롬프트 만들고 싶다면 → `PROMPT_GUIDE.md` 참고.
 
-**현재 등록된 프롬프트**: 15개 · 마지막 갱신: 2026-06-07
+**현재 등록된 프롬프트**: 16개 · 마지막 갱신: 2026-06-07
 
 ## 한눈에 보기
 
@@ -15,6 +15,7 @@
 |---|---|---|
 | `crosscheck` | 스탁 산출물 교차검증 - 후보 5개 관찰 리스트 정리 | 교차검증 |
 | `disclosure_judge` | 최근 공시를 호재/악재/중립으로 판정하고 종합 모멘텀 점수 산출 | <종목명/티커> 공시 호재 악재 |
+| `foreign_flow_top` | 최근 N거래일 외국인 + 기관 누적 순매수 거래대금 상위 종목. 외인 단독·기관 단독·쌍끌이(둘 다 +) 종... | 외국인 매수 종목 |
 | `h_amp` | H-AMP v1.0 - 500만원 한달 4배 단기증폭 실험 후보 분류 | 500만원 한달4배 |
 | `kr_market_briefing` | 국내 시황 브리핑 — KOSPI/KOSDAQ 12개 지수 종가·등락·등락률 + ADR(20거래일 등락비율) ... | 국장 시황 브리핑 |
 | `ma20_pullback` | 월봉 MA20 눌림 + 거래대금 증가 후발 고탄력 후보 분류 | 월봉 20선 아래 |
@@ -89,7 +90,34 @@ sp prompt disclosure_judge <ticker> [--filings-months ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/disclosure_judge.md.j2`](src/stockprompt/prompts/templates/disclosure_judge.md.j2)
 
 
-### 3. `h_amp` — H-AMP v1.0 - 500만원 한달 4배 단기증폭 실험 후보 분류
+### 3. `foreign_flow_top` — 최근 N거래일 외국인 + 기관 누적 순매수 거래대금 상위 종목. 외인 단독·기관 단독·쌍끌이(둘 다 +) 종목 분류 + 섹터/테마/매크로 함의 분석.
+
+**자연어 호출 예시**:
+- "외국인 매수 종목"
+- "외인 순매수 상위"
+- "기관 순매수 상위"
+- "쌍끌이 종목"
+- "외국인 기관 동시 매수"
+- "수급 좋은 종목"
+- "foreign flow"
+
+**CLI 직접 호출**:
+```bash
+sp prompt foreign_flow_top <ticker> [--markets KOSPI]
+```
+
+**사용하는 데이터**: `foreign_flow_top`
+
+**옵션**:
+- `--days` (기본 `5`) — 누적 거래일 수 (기본 5)
+- `--top-n` (기본 `15`) — 각 카테고리 상위 N개 (기본 15)
+- `--markets` (기본 `KOSPI,KOSDAQ`, 선택지: KOSPI/KOSDAQ/KOSPI,KOSDAQ) — 분석 시장
+- `--min-value-mil` (기본 `1000.0`) — 최소 누적 순매수 (백만원, 노이즈 컷)
+
+**원본 템플릿**: [`src/stockprompt/prompts/templates/foreign_flow_top.md.j2`](src/stockprompt/prompts/templates/foreign_flow_top.md.j2)
+
+
+### 4. `h_amp` — H-AMP v1.0 - 500만원 한달 4배 단기증폭 실험 후보 분류
 
 **자연어 호출 예시**:
 - "500만원 한달4배"
@@ -127,7 +155,7 @@ sp prompt h_amp <ticker> [--screen-file ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/h_amp.md.j2`](src/stockprompt/prompts/templates/h_amp.md.j2)
 
 
-### 4. `kr_market_briefing` — 국내 시황 브리핑 — KOSPI/KOSDAQ 12개 지수 종가·등락·등락률 + ADR(20거래일 등락비율) 통합 판정
+### 5. `kr_market_briefing` — 국내 시황 브리핑 — KOSPI/KOSDAQ 12개 지수 종가·등락·등락률 + ADR(20거래일 등락비율) 통합 판정
 
 **자연어 호출 예시**:
 - "국장 시황 브리핑"
@@ -152,7 +180,7 @@ sp prompt kr_market_briefing <ticker> [--adr-market ALL]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/kr_market_briefing.md.j2`](src/stockprompt/prompts/templates/kr_market_briefing.md.j2)
 
 
-### 5. `ma20_pullback` — 월봉 MA20 눌림 + 거래대금 증가 후발 고탄력 후보 분류
+### 6. `ma20_pullback` — 월봉 MA20 눌림 + 거래대금 증가 후발 고탄력 후보 분류
 
 **자연어 호출 예시**:
 - "월봉 20선 아래"
@@ -185,7 +213,7 @@ sp prompt ma20_pullback <ticker> [--screen-file ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/ma20_pullback.md.j2`](src/stockprompt/prompts/templates/ma20_pullback.md.j2)
 
 
-### 6. `market_adr` — KOSPI/KOSDAQ ADR(등락비율) 산출 — 20거래일 상승·하락 누계로 시장 과열/바닥권 판정
+### 7. `market_adr` — KOSPI/KOSDAQ ADR(등락비율) 산출 — 20거래일 상승·하락 누계로 시장 과열/바닥권 판정
 
 **자연어 호출 예시**:
 - "ADR 계산"
@@ -208,7 +236,7 @@ sp prompt market_adr <ticker> [--adr-market ALL]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/market_adr.md.j2`](src/stockprompt/prompts/templates/market_adr.md.j2)
 
 
-### 7. `overheat_risk` — 급등/과열 후보 추격금지 및 눌림 재분류
+### 8. `overheat_risk` — 급등/과열 후보 추격금지 및 눌림 재분류
 
 **자연어 호출 예시**:
 - "과열 후보"
@@ -241,7 +269,7 @@ sp prompt overheat_risk <ticker> [--screen-file ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/overheat_risk.md.j2`](src/stockprompt/prompts/templates/overheat_risk.md.j2)
 
 
-### 8. `recent_filings_meaning` — 최근 공시 10개를 가져와 각각의 의미와 투자자 관점의 함의를 분석
+### 9. `recent_filings_meaning` — 최근 공시 10개를 가져와 각각의 의미와 투자자 관점의 함의를 분석
 
 **자연어 호출 예시**:
 - "<종목명/티커> 최근공시 10개"
@@ -262,7 +290,7 @@ sp prompt recent_filings_meaning <ticker> [--filings-months ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/recent_filings_meaning.md.j2`](src/stockprompt/prompts/templates/recent_filings_meaning.md.j2)
 
 
-### 9. `sample` — 종목 핵심 지표 한 줄 평가
+### 10. `sample` — 종목 핵심 지표 한 줄 평가
 
 **자연어 호출 예시**:
 - "<종목명/티커> 한 줄 평가"
@@ -282,7 +310,7 @@ sp prompt sample <ticker> [--fs-div CFS]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/sample.md.j2`](src/stockprompt/prompts/templates/sample.md.j2)
 
 
-### 10. `screening` — 바텀업 주간 스크리닝 - 후보 지속가능성 5축 분류
+### 11. `screening` — 바텀업 주간 스크리닝 - 후보 지속가능성 5축 분류
 
 **자연어 호출 예시**:
 - "후보 발굴"
@@ -315,7 +343,7 @@ sp prompt screening <ticker> [--screen-file ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/screening.md.j2`](src/stockprompt/prompts/templates/screening.md.j2)
 
 
-### 11. `stable_uptrend` — 두 달 연속 안정 상승 + 가속 + 표편 작은 종목 N개 자동 선정 후 3단계 분석 (이유·요약·지속성)
+### 12. `stable_uptrend` — 두 달 연속 안정 상승 + 가속 + 표편 작은 종목 N개 자동 선정 후 3단계 분석 (이유·요약·지속성)
 
 **자연어 호출 예시**:
 - "안정 상승 종목 발굴"
@@ -344,7 +372,7 @@ sp prompt stable_uptrend <ticker> [--markets KOSPI]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/stable_uptrend.md.j2`](src/stockprompt/prompts/templates/stable_uptrend.md.j2)
 
 
-### 12. `stop_loss_check` — 평단가 + 진입일 기반 손절/트레일링 청산 트리거 체크. 손실구간은 평단 -10% OR 지수 대비 상대 -10%, 이익구간은 진입 후 최고점 대비 지수 대비 상대 -10% 룰.
+### 13. `stop_loss_check` — 평단가 + 진입일 기반 손절/트레일링 청산 트리거 체크. 손실구간은 평단 -10% OR 지수 대비 상대 -10%, 이익구간은 진입 후 최고점 대비 지수 대비 상대 -10% 룰.
 
 **자연어 호출 예시**:
 - "손절 체크"
@@ -370,7 +398,7 @@ sp prompt stop_loss_check <ticker> [--index-code 1001]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/stop_loss_check.md.j2`](src/stockprompt/prompts/templates/stop_loss_check.md.j2)
 
 
-### 13. `trend` — 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
+### 14. `trend` — 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
 
 **자연어 호출 예시**:
 - "<종목명/티커> 추세 분석"
@@ -395,7 +423,7 @@ sp prompt trend <ticker> [--days ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/trend.md.j2`](src/stockprompt/prompts/templates/trend.md.j2)
 
 
-### 14. `us_to_kr_pulse` — 미국장 일간 스캔(S&P 500 + NASDAQ-100) → 섹터·테마 강세 분석 + 한국장 다음 거래일 시나리오 매핑
+### 15. `us_to_kr_pulse` — 미국장 일간 스캔(S&P 500 + NASDAQ-100) → 섹터·테마 강세 분석 + 한국장 다음 거래일 시나리오 매핑
 
 **자연어 호출 예시**:
 - "미국장 스캔"
@@ -421,7 +449,7 @@ sp prompt us_to_kr_pulse <ticker> [--target-date ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/us_to_kr_pulse.md.j2`](src/stockprompt/prompts/templates/us_to_kr_pulse.md.j2)
 
 
-### 15. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
+### 16. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
 
 **자연어 호출 예시**:
 - "<종목명/티커> 밸류에이션"

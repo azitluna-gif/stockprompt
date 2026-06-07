@@ -206,6 +206,7 @@ def test_builders_catalog_has_expected_names():
         "multiples_band", "dcf", "trend_report", "screening_result", "filings",
         "stable_uptrend_screening", "us_market_pulse", "market_adr",
         "market_indices", "kr_overnight_signals", "stop_loss_check",
+        "foreign_flow_top",
     }
 
 
