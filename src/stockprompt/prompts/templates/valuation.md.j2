@@ -3,8 +3,12 @@ description: 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (
 triggers:
   - "<종목명/티커> 밸류에이션"
   - "<종목명/티커> 적정주가"
+  - "<종목명/티커> 가치평가"
+  - "<종목명/티커> DCF 분석"
   - "<종목명/티커> Bull Base Bear 분석"
+  - "<종목명/티커> 시나리오 분석"
   - "<종목명/티커> 목표주가"
+  - "<종목명/티커> 비싼가 싼가"
 needs: [ticker_meta, snapshot, ratios, growth, multiples_band, dcf, filings]
 options:
   fs-div: { default: CFS, choices: [CFS, OFS], help: "재무제표 구분 (연결/별도)" }

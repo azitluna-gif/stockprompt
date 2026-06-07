@@ -4,8 +4,11 @@
 description: 종목 핵심 지표 한 줄 평가
 triggers:
   - "<종목명/티커> 한 줄 평가"
-  - "<종목명/티커> 핵심 지표 분석"
+  - "<종목명/티커> 어때"
+  - "<종목명/티커> 간단 분석"
+  - "<종목명/티커> 핵심 지표"
   - "<종목명/티커> 빠른 분석"
+  - "<종목명/티커> 한 줄로"
 needs: [ticker_meta, snapshot, ratios]
 options:
   fs-div: { default: CFS, choices: [CFS, OFS], help: "재무제표 구분 (연결/별도)" }

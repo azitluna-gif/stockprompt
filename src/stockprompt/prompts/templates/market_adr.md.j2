@@ -6,6 +6,9 @@ triggers:
   - "등락비율 확인"
   - "시장 ADR"
   - "상승 하락 비율"
+  - "시장 과열도"
+  - "시장 바닥인가"
+  - "코스피 코스닥 ADR"
 needs: [market_adr]
 options:
   adr-window: { default: 20, type: int, help: "집계 거래일 수 (기본 20)" }

@@ -5,8 +5,11 @@ triggers:
   - "손절가 계산"
   - "트레일링 스톱"
   - "트레일링 청산"
-  - "stop loss check"
   - "지수 대비 손절"
+  - "<종목명> 평단 N원 진입일 손절"
+  - "내 종목 손절 확인"
+  - "보유종목 손절선"
+  - "stop loss check"
 needs: [ticker_meta, stop_loss_check]
 options:
   entry: { default: 0.0, type: float, help: "평단가 (원) — 필수" }

@@ -673,16 +673,26 @@ def _prompts_md_trigger_block(spec: registry.PromptSpec) -> str:
 
 
 def _prompts_md_table_rows(specs: list[registry.PromptSpec]) -> str:
+    """PROMPTS.md 카탈로그 표 본문 생성.
+
+    트리거는 frontmatter에 정의된 첫 4개까지를 ` · `로 구분해 한 셀에 표시.
+    표가 너무 옆으로 길어지지 않도록 4개로 제한. 더 보고 싶으면 카드 섹션 참고.
+    """
     rows = []
+    MAX_TRIGGERS = 4
     for spec in specs:
-        triggers_short = (
-            spec.triggers[0] if spec.triggers else f'"{spec.name}"'
-        )
+        if spec.triggers:
+            shown = spec.triggers[:MAX_TRIGGERS]
+            triggers_cell = " · ".join(shown)
+            if len(spec.triggers) > MAX_TRIGGERS:
+                triggers_cell += f" · … (+{len(spec.triggers) - MAX_TRIGGERS})"
+        else:
+            triggers_cell = f"_(없음 — `{spec.name}` 명령으로 직접 호출)_"
         # description 너무 길면 자르기
         desc = spec.description or "-"
         if len(desc) > 60:
             desc = desc[:60] + "..."
-        rows.append(f"| `{spec.name}` | {desc} | {triggers_short} |")
+        rows.append(f"| `{spec.name}` | {desc} | {triggers_cell} |")
     return "\n".join(rows)
 
 
