@@ -583,6 +583,69 @@ def build_stable_uptrend_screening(
     }
 
 
+# ---------- 미국장 일간 스캔 (S&P 500 + NASDAQ-100) ----------
+
+def build_us_market_pulse(
+    ticker: str | None, ctx: dict, *,
+    target_date: str | None = None,
+    top_movers: int = 15,
+    top_industries: int = 15,
+    **_opts,
+) -> dict[str, Any]:
+    """미국장 일간 스캔: 거래대금 상위, 등락률 상하위, 섹터·산업 요약.
+
+    데이터 소스: yfinance (auth 없음) + Wikipedia GICS. 옵션:
+      target_date: "YYYY-MM-DD" — 미지정 시 가장 최근 거래일
+      top_movers: 거래대금/등락률 상하위 N개
+      top_industries: 산업(Sub-Industry) 평균 등락률 상위 N개
+    """
+    from stockprompt.services import us_market as us_mod
+
+    tickers, sector_map, industry_map, company_map = us_mod.get_universe()
+    if len(tickers) < 50:
+        raise ValueError(
+            "미국장 유니버스 로드 실패 (Wikipedia/폴백 모두 빈 결과). 네트워크 확인."
+        )
+
+    data, dates = us_mod.download_daily(tickers, target_date=target_date)
+    if data is None:
+        raise ValueError(
+            "yfinance 일간 데이터 로드 실패 (휴장일 또는 네트워크 오류). "
+            "다른 날짜로 시도하거나 잠시 후 다시."
+        )
+
+    df = us_mod.calc_changes(data, dates, tickers, sector_map, industry_map, company_map)
+    if df.empty:
+        raise ValueError("등락률 계산 결과 비어있음. 거래일/유니버스 확인.")
+
+    today, yesterday = dates
+    sectors = us_mod.sector_summary(df)
+    industries = us_mod.industry_summary(df, top_n=top_industries)
+    movers = us_mod.top_movers(df, n=top_movers)
+
+    # 시장 광폭 (advance/decline) 지표
+    n_total = len(df)
+    n_up = int((df["Change(%)"] > 0).sum())
+    n_down = int((df["Change(%)"] < 0).sum())
+    n_flat = n_total - n_up - n_down
+    avg_change_all = round(float(df["Change(%)"].mean()), 2)
+
+    return {
+        "us_pulse_period": {
+            "today": today.strftime("%Y-%m-%d"),
+            "yesterday": yesterday.strftime("%Y-%m-%d"),
+            "universe_size": n_total,
+        },
+        "us_pulse_breadth": {
+            "up": n_up, "down": n_down, "flat": n_flat,
+            "avg_change_all": avg_change_all,
+        },
+        "us_pulse_sectors": sectors,
+        "us_pulse_industries": industries,
+        "us_pulse_movers": movers,
+    }
+
+
 # ---------- catalog ----------
 
 BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
@@ -596,13 +659,13 @@ BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
     "screening_result": build_screening_result,
     "filings": build_filings,
     "stable_uptrend_screening": build_stable_uptrend_screening,
+    "us_market_pulse": build_us_market_pulse,
 }
 
 
-# 모든 빌더가 ticker를 첫 인자로 받는다 (현재 카탈로그 기준).
-# 미래에 ticker가 필요 없는 빌더(시장 전체 스크리닝 등)가 추가되면 이 set으로 분기.
+# ticker 인자가 필요 없는 빌더 (시장 전체 스캔 등). 나머지는 첫 인자가 ticker.
 BUILDERS_NEEDING_TICKER: set[str] = set(BUILDERS.keys()) - {
-    "screening_result", "stable_uptrend_screening"
+    "screening_result", "stable_uptrend_screening", "us_market_pulse"
 }
 
 

@@ -7,7 +7,7 @@
 >
 > 새 프롬프트 만들고 싶다면 → `PROMPT_GUIDE.md` 참고.
 
-**현재 등록된 프롬프트**: 11개 · 마지막 갱신: 2026-06-07
+**현재 등록된 프롬프트**: 12개 · 마지막 갱신: 2026-06-07
 
 ## 한눈에 보기
 
@@ -23,6 +23,7 @@
 | `screening` | 바텀업 주간 스크리닝 - 후보 지속가능성 5축 분류 | 후보 발굴 |
 | `stable_uptrend` | 두 달 연속 안정 상승 + 가속 + 표편 작은 종목 N개 자동 선정 후 3단계 분석 (이유·요약·지속성) | 안정 상승 종목 발굴 |
 | `trend` | 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단 | <종목명/티커> 추세 분석 |
+| `us_to_kr_pulse` | 미국장 일간 스캔(S&P 500 + NASDAQ-100) → 섹터·테마 강세 분석 + 한국장 다음 거래일 시... | 미국장 스캔 |
 | `valuation` | 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야) | <종목명/티커> 밸류에이션 |
 
 ---
@@ -317,7 +318,33 @@ sp prompt trend <ticker> [--days ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/trend.md.j2`](src/stockprompt/prompts/templates/trend.md.j2)
 
 
-### 11. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
+### 11. `us_to_kr_pulse` — 미국장 일간 스캔(S&P 500 + NASDAQ-100) → 섹터·테마 강세 분석 + 한국장 다음 거래일 시나리오 매핑
+
+**자연어 호출 예시**:
+- "미국장 스캔"
+- "오늘 미국장 정리"
+- "장전 시황"
+- "오전 브리핑"
+- "미국장 결산"
+- "글로벌 흐름 한국장 시나리오"
+- "us to kr pulse"
+
+**CLI 직접 호출**:
+```bash
+sp prompt us_to_kr_pulse <ticker> [--target-date ...]
+```
+
+**사용하는 데이터**: `us_market_pulse`
+
+**옵션**:
+- `--target-date` (기본 ``) — 기준일 YYYY-MM-DD (빈 값이면 최근 거래일)
+- `--top-movers` (기본 `15`) — 거래대금/등락률 상하위 N개
+- `--top-industries` (기본 `15`) — 산업별 평균 등락률 상위 N개
+
+**원본 템플릿**: [`src/stockprompt/prompts/templates/us_to_kr_pulse.md.j2`](src/stockprompt/prompts/templates/us_to_kr_pulse.md.j2)
+
+
+### 12. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
 
 **자연어 호출 예시**:
 - "<종목명/티커> 밸류에이션"
