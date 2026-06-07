@@ -245,12 +245,53 @@ _INDEX_MAP: dict[str, str] = {
 }
 
 
+def _fetch_kospi200_futures(latest_dt: str) -> dict[str, Any] | None:
+    """코스피200 선물 근월물 종가·등락·등락률·베이시스 반환. 실패 시 None."""
+    from pykrx import stock as krx_stock
+
+    # 최근 3 영업일을 역순으로 시도 (당일 데이터 미확정 대비)
+    from datetime import datetime, timedelta
+
+    FUTURES_PROD = "KRDRVFUK2I"
+
+    def _prev_days(from_dt: str, n: int) -> list[str]:
+        dates = []
+        d = datetime.strptime(from_dt, "%Y%m%d")
+        while len(dates) < n:
+            d -= timedelta(days=1)
+            if d.weekday() < 5:
+                dates.append(d.strftime("%Y%m%d"))
+        return dates
+
+    candidates = [latest_dt] + _prev_days(latest_dt, 3)
+    for dt in candidates:
+        try:
+            df = krx_stock.get_future_ohlcv_by_ticker(dt, FUTURES_PROD)
+            if df is None or df.empty:
+                continue
+            # 근월물 = 거래량 기준 최대 행 (A01로 시작하는 정규물만)
+            regular = df[df.index.str.startswith("A0")]
+            if regular.empty:
+                continue
+            vol_col = regular.columns[7]   # 거래량
+            near = regular.loc[regular[vol_col].idxmax()]
+            close_col, chg_col = regular.columns[1], regular.columns[2]
+            close = float(near[close_col])
+            change = float(near[chg_col])
+            change_pct = round(change / (close - change) * 100, 2) if (close - change) else None
+            name = str(near.iloc[0])
+            return {"as_of": dt, "name": name, "close": close, "change": change, "change_pct": change_pct}
+        except Exception:  # noqa: BLE001
+            continue
+    return None
+
+
 def build_market_indices(
     ticker: str | None,
     ctx: dict,
     **_opts,
 ) -> dict[str, Any]:
-    """KOSPI/KOSDAQ 주요 12개 지수 종가·등락·등락률.
+    """KOSPI/KOSDAQ 주요 12개 지수 종가·등락·등락률 + 코스피200 선물 근월물·베이시스.
 
     전일 종가 → 당일 종가 기준 등락 계산 (API에 등락률 컬럼 없음).
     """
@@ -274,6 +315,7 @@ def build_market_indices(
     prev_dt, latest_dt = _last_two_trading_days()
 
     rows: list[dict[str, Any]] = []
+    kospi200_close: float | None = None
     for tid, name in _INDEX_MAP.items():
         try:
             df = krx_stock.get_index_ohlcv_by_date(prev_dt, latest_dt, tid)
@@ -291,6 +333,9 @@ def build_market_indices(
         except Exception:  # noqa: BLE001
             continue
 
+        if tid == "1028":  # 코스피200 현물 — 베이시스 계산용
+            kospi200_close = close
+
         rows.append({
             "id": tid,
             "name": name,
@@ -300,12 +345,31 @@ def build_market_indices(
             "change_pct": change_pct,
         })
 
+    # 코스피200 현물이 _INDEX_MAP에 없으므로 별도 조회
+    if kospi200_close is None:
+        try:
+            df200 = krx_stock.get_index_ohlcv_by_date(prev_dt, latest_dt, "1028")
+            if len(df200) >= 1:
+                kospi200_close = float(df200.iloc[-1].iloc[3])
+        except Exception:  # noqa: BLE001
+            pass
+
+    # 선물 근월물
+    futures = _fetch_kospi200_futures(latest_dt)
+    if futures and kospi200_close:
+        basis = round(futures["close"] - kospi200_close, 2)
+        basis_pct = round(basis / kospi200_close * 100, 2) if kospi200_close else None
+        futures["basis"] = basis
+        futures["basis_pct"] = basis_pct
+        futures["kospi200_spot"] = kospi200_close
+
     return {
         "indices": {
             "as_of": latest_dt,
             "rows": rows,
             "kospi_rows": [r for r in rows if r["market"] == "KOSPI"],
             "kosdaq_rows": [r for r in rows if r["market"] == "KOSDAQ"],
+            "futures": futures,
         }
     }
 
