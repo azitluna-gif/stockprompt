@@ -339,3 +339,72 @@ class TestPromptsMd:
                               skip_agents=True, skip_catalog=True)
         assert rep.prompts_md == "skipped"
         assert not prompts_path.exists()
+
+
+class TestHandwrittenSkillsDiscovery:
+    """손글씨 skill 카탈로그 자동 발견 (AGENTS.md용)."""
+
+    def _make_handwritten(self, skills_dir: Path, name: str, desc: str) -> Path:
+        folder = skills_dir / name
+        folder.mkdir(parents=True)
+        skill_md = folder / "SKILL.md"
+        skill_md.write_text(
+            f"---\nname: {name}\ndescription: {desc}\n---\n\n# {name}\n본문.\n",
+            encoding="utf-8",
+        )
+        return skill_md
+
+    def test_skips_sp_prefix(self, tmp_path: Path):
+        self._make_handwritten(tmp_path, "sp-auto-generated", "test desc")
+        self._make_handwritten(tmp_path, "my-skill", "내 skill 트리거 예: \"테스트\"")
+        items = skills.discover_handwritten_skills(tmp_path)
+        assert [s.name for s in items] == ["my-skill"]
+
+    def test_extracts_triggers_from_trigger_pattern(self, tmp_path: Path):
+        self._make_handwritten(
+            tmp_path, "alpha-skill",
+            'alpha skill 설명. 트리거 예: "트리거1", "트리거2", "트리거3".',
+        )
+        items = skills.discover_handwritten_skills(tmp_path)
+        assert items[0].triggers == ["트리거1", "트리거2", "트리거3"]
+
+    def test_extracts_triggers_from_natural_language_pattern(self, tmp_path: Path):
+        # share-prompt 스타일
+        self._make_handwritten(
+            tmp_path, "share-x",
+            '공유한다. 자연어 "공유해줘", "푸시해" 한 줄로 처리.',
+        )
+        items = skills.discover_handwritten_skills(tmp_path)
+        assert "공유해줘" in items[0].triggers
+
+    def test_yaml_parse_safe(self, tmp_path: Path):
+        """description 안에 ': \"' 패턴이 있어도 (YAML 파싱 실패해도) 추출 OK."""
+        # 실제 케이스 — 한 줄 description 안에 콜론과 따옴표 섞임
+        self._make_handwritten(
+            tmp_path, "bad-yaml",
+            '복잡한 설명. 트리거 예: "삼성전자: 분석", "다른: 패턴".',
+        )
+        items = skills.discover_handwritten_skills(tmp_path)
+        assert len(items) == 1
+        assert items[0].name == "bad-yaml"
+
+    def test_agents_md_includes_handwritten(self, tmp_path: Path):
+        """sync_agents_md가 손글씨 skill도 포함."""
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        skills_dir = tmp_path / "skills"
+        agents_path = tmp_path / "AGENTS.md"
+        _write_template(template_dir, "alpha.md.j2", _basic_template())
+        self._make_handwritten(
+            skills_dir, "my-skill",
+            "내 skill. 트리거 예: \"내 트리거\".",
+        )
+        specs = registry.discover(template_dir)
+        skills.sync_agents_md(specs, agents_path, skills_dir=skills_dir)
+        body = agents_path.read_text()
+        # 자동 생성 sp prompt 섹션
+        assert "sp prompt alpha" in body
+        # 손글씨 skill 섹션
+        assert "추가 자연어 워크플로" in body
+        assert "my-skill" in body
+        assert "내 트리거" in body

@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from stockprompt.prompts import registry
+from stockprompt.prompts import _frontmatter, registry
 
 
 SP_PREFIX = "sp-"
@@ -239,7 +239,9 @@ def sync_all(
         report.removed = clean_orphans(skills_dir, valid)
 
     if not skip_agents:
-        report.agents_md = sync_agents_md(specs, agents_md, force=force)
+        report.agents_md = sync_agents_md(
+            specs, agents_md, skills_dir=skills_dir, force=force,
+        )
 
     if not skip_catalog:
         report.prompts_md = sync_prompts_md(specs, prompts_md, force=force)
@@ -310,6 +312,23 @@ AGENTS_OUTRO = """
 **비용 구조**: `sp prompt`는 텍스트 생성기일 뿐 LLM 호출 없음. 분석은 사용자가 어느 LLM (Codex/Claude/GPT 등)에 보내느냐에 따라 비용 결정.
 """
 
+# 손글씨 skill 카탈로그 — Claude Code 외 (Codex/Cursor 등)도 같은 워크플로 쓰게 안내.
+AGENTS_SKILLS_INTRO = """
+
+## 추가 자연어 워크플로 (손글씨 skill)
+
+다음 자연어 패턴들은 단순 sp 명령 호출이 아니라 더 복잡한 워크플로입니다.
+각 패턴이 매칭되면 대응 SKILL.md 파일을 **직접 읽어** 그 안의 지시를 따르세요.
+SKILL.md는 한국어 마크다운이라 그대로 해석 가능합니다.
+"""
+
+AGENTS_SKILL_ENTRY = """
+### {emoji} {name}
+- **자연어 트리거**: {triggers}
+- **SKILL.md 경로**: `{path}`
+- **요약**: {description}
+"""
+
 
 def _agents_triggers_inline(spec: registry.PromptSpec) -> str:
     if not spec.triggers:
@@ -335,7 +354,155 @@ def _agents_options_block(spec: registry.PromptSpec) -> str:
     return f"\n- **옵션**: {', '.join(bits)}"
 
 
-def render_agents_section(specs: list[registry.PromptSpec]) -> str:
+@dataclass
+class HandwrittenSkill:
+    """sp- prefix가 아닌 손글씨 skill의 frontmatter 요약."""
+    name: str                       # 폴더 이름
+    description: str                # frontmatter description
+    triggers: list[str]             # description에서 추출한 트리거 키워드
+    path: Path                      # SKILL.md 상대 경로 (프로젝트 루트 기준)
+
+
+# 손글씨 skill 분류 — 카탈로그에서 한 줄 emoji
+_HANDWRITTEN_EMOJI = {
+    "prompt-create": "🆕",
+    "share-prompt": "📤",
+    "update": "🔄",
+    "data-verify": "🩺",
+    "notion-archive": "📝",
+    "weekly-screening": "📊",
+    "daily-market-scan": "📈",
+    "future-value-valuation": "💎",
+    "trend-analysis": "📉",
+}
+
+
+def _extract_triggers_from_description(description: str) -> list[str]:
+    """SKILL.md description에서 트리거 키워드 추출.
+
+    지원 패턴:
+    1. "트리거 예: \"x\", \"y\"" (가장 명시적)
+    2. "사용 트리거 예: \"x\", \"y\""
+    3. "자연어 \"x\", \"y\", \"z\" 한 줄로" (share-prompt 스타일)
+    4. 위 다 실패하면 description 안의 모든 따옴표 텍스트 (최대 5개)
+    """
+    import re
+    if not description:
+        return []
+    # 1·2. (사용)?트리거 예: "..."
+    m = re.search(r'(?:사용\s*)?트리거\s*예\s*[:：]\s*(.+?)(?:\.\s*$|$)', description)
+    if m:
+        quoted = re.findall(r'"([^"]+)"', m.group(1))
+        if quoted:
+            return quoted
+    # 3. 자연어 "...", "..." (share-prompt 패턴)
+    m = re.search(r'자연어\s+("[^"]+"(?:\s*,\s*"[^"]+")+)', description)
+    if m:
+        quoted = re.findall(r'"([^"]+)"', m.group(1))
+        if quoted:
+            return quoted
+    # 4. 폴백 — description의 모든 따옴표 텍스트 (최대 5개)
+    fallback = re.findall(r'"([^"]+)"', description)
+    return fallback[:5]
+
+
+def _extract_skill_description(skill_md: Path) -> str:
+    """SKILL.md frontmatter에서 description만 정규식으로 추출.
+
+    YAML 파싱 우회 — description 본문에 ': "' 패턴이 들어있어 YAML이
+    nested mapping으로 오해하는 케이스도 정상 처리.
+    """
+    import re
+    try:
+        text = skill_md.read_text(encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        return ""
+    # --- ... --- 안에서 description: <한 줄> 추출
+    m = re.search(
+        r'^---\s*\n(.*?)^---\s*$',
+        text,
+        re.DOTALL | re.MULTILINE,
+    )
+    if not m:
+        return ""
+    fm_body = m.group(1)
+    # description: <한 줄> 패턴
+    dm = re.search(
+        r'^description\s*:\s*(.+?)\s*$',
+        fm_body,
+        re.MULTILINE,
+    )
+    if not dm:
+        return ""
+    desc = dm.group(1).strip()
+    # 따옴표로 감싸져 있으면 제거
+    if (desc.startswith('"') and desc.endswith('"')) or \
+       (desc.startswith("'") and desc.endswith("'")):
+        desc = desc[1:-1]
+    return desc
+
+
+def discover_handwritten_skills(
+    skills_dir: Path | None = None,
+) -> list[HandwrittenSkill]:
+    """skills_dir에서 sp- prefix 아닌 폴더의 SKILL.md frontmatter 발견.
+
+    YAML 파싱 실패에 robust — description 정규식 추출.
+    """
+    skills_dir = skills_dir or PROJECT_SKILLS_DIR
+    if not skills_dir.exists():
+        return []
+    found: list[HandwrittenSkill] = []
+    for folder in sorted(skills_dir.iterdir()):
+        if not folder.is_dir() or folder.name.startswith(SP_PREFIX):
+            continue
+        skill_md = folder / "SKILL.md"
+        if not skill_md.exists():
+            continue
+        desc = _extract_skill_description(skill_md)
+        if not desc:
+            continue
+        try:
+            rel_path = skill_md.relative_to(skills_dir.parent.parent)
+        except ValueError:
+            rel_path = skill_md
+        found.append(HandwrittenSkill(
+            name=folder.name,
+            description=desc,
+            triggers=_extract_triggers_from_description(desc),
+            path=rel_path,
+        ))
+    return found
+
+
+def _render_handwritten_skills_block(skills_dir: Path) -> str:
+    """손글씨 skill 카탈로그 마크다운 (AGENTS.md에 들어가는)."""
+    items = discover_handwritten_skills(skills_dir)
+    if not items:
+        return ""
+    parts = [AGENTS_SKILLS_INTRO]
+    for s in items:
+        emoji = _HANDWRITTEN_EMOJI.get(s.name, "🧩")
+        if s.triggers:
+            triggers = ", ".join(f'"{t}"' for t in s.triggers[:4])
+        else:
+            triggers = "(트리거 미명시 — description 참고)"
+        # description에서 트리거 부분 제외한 본 설명
+        desc_main = s.description.split("트리거 예")[0].strip().rstrip(".")
+        parts.append(AGENTS_SKILL_ENTRY.format(
+            emoji=emoji,
+            name=s.name,
+            triggers=triggers,
+            path=s.path,
+            description=desc_main[:200],
+        ))
+    return "\n".join(parts)
+
+
+def render_agents_section(
+    specs: list[registry.PromptSpec],
+    skills_dir: Path | None = None,
+) -> str:
     """PromptSpec 리스트 → AGENTS.md 내 stockprompt 섹션 (markers 포함)."""
     parts = [AGENTS_MARKER_START, "", AGENTS_INTRO]
     for spec in specs:
@@ -350,6 +517,10 @@ def render_agents_section(specs: list[registry.PromptSpec]) -> str:
             )
         )
     parts.append(AGENTS_OUTRO)
+    # 손글씨 skill 카탈로그 (Codex/Cursor 등이 Claude Code와 동일 워크플로 쓰게)
+    handwritten = _render_handwritten_skills_block(skills_dir or PROJECT_SKILLS_DIR)
+    if handwritten:
+        parts.append(handwritten)
     parts.append(AGENTS_MARKER_END)
     return "\n".join(parts)
 
@@ -357,6 +528,7 @@ def render_agents_section(specs: list[registry.PromptSpec]) -> str:
 def sync_agents_md(
     specs: list[registry.PromptSpec],
     agents_path: Path,
+    skills_dir: Path | None = None,
     *,
     force: bool = False,
 ) -> str:
@@ -366,7 +538,7 @@ def sync_agents_md(
     marker 없으면 파일 끝에 append.
     파일 자체가 없으면 새로 생성.
     """
-    new_section = render_agents_section(specs)
+    new_section = render_agents_section(specs, skills_dir=skills_dir)
 
     if not agents_path.exists():
         agents_path.write_text(new_section + "\n", encoding="utf-8")
