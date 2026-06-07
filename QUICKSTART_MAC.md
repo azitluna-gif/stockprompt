@@ -36,11 +36,22 @@ brew install git python@3.13 gh
 
 ---
 
-## 4️⃣ Claude Desktop 앱 설치
+## 4️⃣ AI 도구 설치 — Claude Desktop 또는 Codex (둘 다도 OK)
+
+stockprompt는 두 가지 AI 도구에서 동일하게 동작합니다. 선호하는 거 또는 둘 다 설치:
+
+### A) Claude Desktop (Anthropic Claude Pro/Max 구독 사용자)
 
 1. https://claude.ai/download 접속
 2. macOS 다운로드 → 설치
-3. 앱 열고 본인 Claude 계정으로 로그인 (Pro/Max 구독)
+3. 앱 열고 본인 Claude 계정 로그인
+
+### B) Codex (OpenAI ChatGPT Plus/Pro 구독 사용자)
+
+1. https://chatgpt.com/codex 접속 또는 ChatGPT 데스크탑 앱의 Codex 기능 사용
+2. 본인 ChatGPT 계정 로그인
+
+> 둘 다 폴더 추가 방식이라 워크플로 동일. 사용 중인 LLM 구독에 따라 선택하면 됩니다.
 
 ---
 
@@ -132,31 +143,47 @@ KRX_PW=<KRX 비밀번호>
 
 ---
 
-## 8️⃣ Claude Desktop에 stockprompt 폴더 추가
+## 8️⃣ AI 도구에 stockprompt 폴더 추가
 
-여기서부터는 GUI. 터미널 안 써도 됩니다.
+여기서부터는 GUI. 터미널 안 써도 됩니다. 4️⃣에서 설치한 도구에 따라 분기:
+
+### A) Claude Desktop 사용자
 
 1. Claude Desktop 앱 열기
 2. **좌측 사이드바 상단** → "+" 버튼 또는 폴더 추가 메뉴
 3. `~/stockprompt` 폴더 선택
 4. (권한 요청 뜨면) 허용
 
-→ Claude Desktop이 해당 폴더를 작업 디렉토리로 인식. 이제 그 폴더 컨텍스트 안에서 채팅하면 Claude가 자동으로 sp 명령들을 인식·실행.
+→ Claude Desktop이 해당 폴더를 작업 디렉토리로 인식.
+
+### B) Codex 사용자
+
+1. ChatGPT 데스크탑 앱 또는 https://chatgpt.com/codex 열기
+2. **Codex 환경**에서 폴더 추가 또는 작업 영역 선택
+3. `~/stockprompt` 폴더 지정
+4. (권한 요청 뜨면) 허용
+
+→ Codex가 해당 폴더의 `AGENTS.md`를 인식해서 자연어 워크플로 활성화. (`AGENTS.md`는 stockprompt가 sp skill sync로 자동 유지하는 카탈로그라 별도 설정 불필요.)
+
+> 💡 **둘 다 설치한 경우**: 같은 폴더를 둘 다에 추가해도 됨. 워크플로는 동일.
 
 ---
 
 ## 9️⃣ 첫 분석 실행
 
-Claude Desktop의 stockprompt 폴더 채팅창에 자연어로:
+선택한 도구(Claude Desktop 또는 Codex)의 stockprompt 폴더 채팅창에 자연어로:
 
 ```
 삼성전자 한 줄 평가
 삼성전자 밸류에이션
 SK하이닉스 추세 분석
 원익IPS 데이터 검증
+삼성전자 공시 호재 악재
 ```
 
 처음 한 번은 데이터 받느라 1-2분 걸리고, 이후엔 즉시 동작.
+
+> Claude Desktop과 Codex 모두 같은 자연어 인터페이스. Claude Desktop은 SKILL.md 구조 매칭(~100%), Codex는 AGENTS.md 컨텍스트 추론(~95%). 가끔 Codex가 한 흐름으로 안 가면 "sp prompt valuation 005930 실행해서 분석해줘" 같이 명시하면 100%.
 
 ---
 
@@ -177,7 +204,7 @@ SK하이닉스 추세 분석
 
 ## 다음에 다시 쓸 때
 
-Claude Desktop 앱 열고 → 좌측에서 **stockprompt 폴더 선택** → 채팅창에 자연어 입력. 끝.
+Claude Desktop 또는 Codex 앱 열고 → 좌측에서 **stockprompt 폴더 선택** → 채팅창에 자연어 입력. 끝.
 
 업데이트 받고 싶을 때:
 ```
