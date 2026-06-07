@@ -42,10 +42,38 @@
 **사용 가능한 분석**:
 
 
+### 스탁 산출물 교차검증 - 후보 5개 관찰 리스트 정리
+- **자연어 트리거**: "교차검증", "최종 5개", "스탁이랑 Codex 비교", "후보 확정 전 검증", "데이터 비교"
+- **명령**: `sp prompt crosscheck <ticker> [--screen-file ...]`
+- **옵션**: `--screen-file`, `--screen-date`, `--source-command`, `--auto-screen`, `--screen-weeks` (기본 4), `--screen-top` (기본 20), `--screen-end`, `--mcap-min` (기본 500.0), `--vol-min` (기본 10.0), `--cum-mult` (기본 1.5), `--outlier-pct` (기본 40.0), `--save-dir` (기본 reports)
+- **동작**: stdout으로 받은 프롬프트의 분석 요청 섹션에 따라 응답.
+
+
 ### 최근 공시를 호재/악재/중립으로 판정하고 종합 모멘텀 점수 산출
 - **자연어 트리거**: "<종목명/티커> 공시 호재 악재", "<종목명/티커> 공시 판정", "<종목명/티커> 공시 모멘텀", "<종목명/티커> 공시 평가", "<종목명/티커> 최근 공시 분석"
 - **명령**: `sp prompt disclosure_judge <ticker> [--filings-months ...]`
 - **옵션**: `--filings-months` (기본 6)
+- **동작**: stdout으로 받은 프롬프트의 분석 요청 섹션에 따라 응답.
+
+
+### H-AMP v1.0 - 500만원 한달 4배 단기증폭 실험 후보 분류
+- **자연어 트리거**: "500만원 한달4배", "한달 4배", "단기증폭", "H-AMP", "희망 단기증폭", "고탄력 후보", "급등 후보", "실험 A"
+- **명령**: `sp prompt h_amp <ticker> [--screen-file ...]`
+- **옵션**: `--screen-file`, `--screen-date`, `--source-command`, `--auto-screen`, `--screen-weeks` (기본 4), `--screen-top` (기본 20), `--screen-end`, `--mcap-min` (기본 500.0), `--vol-min` (기본 10.0), `--cum-mult` (기본 1.5), `--outlier-pct` (기본 40.0), `--save-dir` (기본 reports), `--start-capital` (기본 5000000), `--target-capital` (기본 20000000)
+- **동작**: stdout으로 받은 프롬프트의 분석 요청 섹션에 따라 응답.
+
+
+### 월봉 MA20 눌림 + 거래대금 증가 후발 고탄력 후보 분류
+- **자연어 트리거**: "월봉 20선 아래", "MA20 눌림", "후발 고탄력", "눌림 후보", "거래대금 증가 눌림"
+- **명령**: `sp prompt ma20_pullback <ticker> [--screen-file ...]`
+- **옵션**: `--screen-file`, `--screen-date`, `--source-command`, `--auto-screen`, `--screen-weeks` (기본 4), `--screen-top` (기본 20), `--screen-end`, `--mcap-min` (기본 500.0), `--vol-min` (기본 10.0), `--cum-mult` (기본 1.5), `--outlier-pct` (기본 40.0), `--save-dir` (기본 reports)
+- **동작**: stdout으로 받은 프롬프트의 분석 요청 섹션에 따라 응답.
+
+
+### 급등/과열 후보 추격금지 및 눌림 재분류
+- **자연어 트리거**: "과열 후보", "추격 금지", "급등주 위험", "눌림 재분류", "OVERHEATED_AVOID"
+- **명령**: `sp prompt overheat_risk <ticker> [--screen-file ...]`
+- **옵션**: `--screen-file`, `--screen-date`, `--source-command`, `--auto-screen`, `--screen-weeks` (기본 4), `--screen-top` (기본 20), `--screen-end`, `--mcap-min` (기본 500.0), `--vol-min` (기본 10.0), `--cum-mult` (기본 1.5), `--outlier-pct` (기본 40.0), `--save-dir` (기본 reports)
 - **동작**: stdout으로 받은 프롬프트의 분석 요청 섹션에 따라 응답.
 
 
@@ -60,6 +88,13 @@
 - **자연어 트리거**: "<종목명/티커> 한 줄 평가", "<종목명/티커> 핵심 지표 분석", "<종목명/티커> 빠른 분석"
 - **명령**: `sp prompt sample <ticker> [--fs-div CFS]`
 - **옵션**: `--fs-div` (기본 CFS)
+- **동작**: stdout으로 받은 프롬프트의 분석 요청 섹션에 따라 응답.
+
+
+### 바텀업 주간 스크리닝 - 후보 지속가능성 5축 분류
+- **자연어 트리거**: "후보 발굴", "오늘 볼 종목", "바텀업", "스크리닝", "시장에서 뜨는 종목"
+- **명령**: `sp prompt screening <ticker> [--screen-file ...]`
+- **옵션**: `--screen-file`, `--screen-date`, `--source-command`, `--auto-screen`, `--screen-weeks` (기본 4), `--screen-top` (기본 20), `--screen-end`, `--mcap-min` (기본 500.0), `--vol-min` (기본 10.0), `--cum-mult` (기본 1.5), `--outlier-pct` (기본 40.0), `--save-dir` (기본 reports)
 - **동작**: stdout으로 받은 프롬프트의 분석 요청 섹션에 따라 응답.
 
 

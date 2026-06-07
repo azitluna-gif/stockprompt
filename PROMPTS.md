@@ -7,15 +7,20 @@
 >
 > 새 프롬프트 만들고 싶다면 → `PROMPT_GUIDE.md` 참고.
 
-**현재 등록된 프롬프트**: 5개 · 마지막 갱신: 2026-06-07
+**현재 등록된 프롬프트**: 10개 · 마지막 갱신: 2026-06-07
 
 ## 한눈에 보기
 
 | 이름 | 설명 | 자연어 트리거 (예시) |
 |---|---|---|
+| `crosscheck` | 스탁 산출물 교차검증 - 후보 5개 관찰 리스트 정리 | 교차검증 |
 | `disclosure_judge` | 최근 공시를 호재/악재/중립으로 판정하고 종합 모멘텀 점수 산출 | <종목명/티커> 공시 호재 악재 |
+| `h_amp` | H-AMP v1.0 - 500만원 한달 4배 단기증폭 실험 후보 분류 | 500만원 한달4배 |
+| `ma20_pullback` | 월봉 MA20 눌림 + 거래대금 증가 후발 고탄력 후보 분류 | 월봉 20선 아래 |
+| `overheat_risk` | 급등/과열 후보 추격금지 및 눌림 재분류 | 과열 후보 |
 | `recent_filings_meaning` | 최근 공시 10개를 가져와 각각의 의미와 투자자 관점의 함의를 분석 | <종목명/티커> 최근공시 10개 |
 | `sample` | 종목 핵심 지표 한 줄 평가 | <종목명/티커> 한 줄 평가 |
+| `screening` | 바텀업 주간 스크리닝 - 후보 지속가능성 5축 분류 | 후보 발굴 |
 | `trend` | 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단 | <종목명/티커> 추세 분석 |
 | `valuation` | 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야) | <종목명/티커> 밸류에이션 |
 
@@ -24,7 +29,40 @@
 ## 각 프롬프트 상세
 
 
-### 1. `disclosure_judge` — 최근 공시를 호재/악재/중립으로 판정하고 종합 모멘텀 점수 산출
+### 1. `crosscheck` — 스탁 산출물 교차검증 - 후보 5개 관찰 리스트 정리
+
+**자연어 호출 예시**:
+- "교차검증"
+- "최종 5개"
+- "스탁이랑 Codex 비교"
+- "후보 확정 전 검증"
+- "데이터 비교"
+
+**CLI 직접 호출**:
+```bash
+sp prompt crosscheck <ticker> [--screen-file ...]
+```
+
+**사용하는 데이터**: `screening_result`
+
+**옵션**:
+- `--screen-file` — screening/trend/valuation/H-AMP 결과를 모은 Markdown/텍스트 파일 경로
+- `--screen-date` — 교차검증 기준일 YYYY-MM-DD
+- `--source-command` — 원자료를 만든 명령 또는 파일 묶음 설명
+- `--auto-screen` (flag (on/off)) — screen-file이 없을 때 KRX 주간 스크리닝을 자동 생성
+- `--screen-weeks` (기본 `4`) — 자동 스크리닝 주 수
+- `--screen-top` (기본 `20`) — 자동 스크리닝 상위 후보 수
+- `--screen-end` — 자동 스크리닝 종료 기준일 YYYY-MM-DD
+- `--mcap-min` (기본 `500.0`) — 자동 스크리닝 최소 시총(억원)
+- `--vol-min` (기본 `10.0`) — 자동 스크리닝 최소 평균거래대금(억원)
+- `--cum-mult` (기본 `1.5`) — 시장 평균 누적 대비 배수 임계
+- `--outlier-pct` (기본 `40.0`) — 단일 주간 등락률 이상치 컷
+- `--save-dir` (기본 `reports`) — 자동 생성 스크리닝 결과 저장 폴더
+
+**원본 템플릿**: [`src/stockprompt/prompts/templates/crosscheck.md.j2`](src/stockprompt/prompts/templates/crosscheck.md.j2)
+
+
+### 2. `disclosure_judge` — 최근 공시를 호재/악재/중립으로 판정하고 종합 모멘텀 점수 산출
 
 **자연어 호출 예시**:
 - "<종목명/티커> 공시 호재 악재"
@@ -46,7 +84,111 @@ sp prompt disclosure_judge <ticker> [--filings-months ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/disclosure_judge.md.j2`](src/stockprompt/prompts/templates/disclosure_judge.md.j2)
 
 
-### 2. `recent_filings_meaning` — 최근 공시 10개를 가져와 각각의 의미와 투자자 관점의 함의를 분석
+### 3. `h_amp` — H-AMP v1.0 - 500만원 한달 4배 단기증폭 실험 후보 분류
+
+**자연어 호출 예시**:
+- "500만원 한달4배"
+- "한달 4배"
+- "단기증폭"
+- "H-AMP"
+- "희망 단기증폭"
+- "고탄력 후보"
+- "급등 후보"
+- "실험 A"
+
+**CLI 직접 호출**:
+```bash
+sp prompt h_amp <ticker> [--screen-file ...]
+```
+
+**사용하는 데이터**: `screening_result`
+
+**옵션**:
+- `--screen-file` — sp screen weekly 등으로 만든 후보 파일 경로
+- `--screen-date` — 분석 기준일 YYYY-MM-DD
+- `--source-command` — 원자료를 만든 명령 기록
+- `--auto-screen` (flag (on/off)) — screen-file이 없을 때 KRX 주간 스크리닝을 자동 생성
+- `--screen-weeks` (기본 `4`) — 자동 스크리닝 주 수
+- `--screen-top` (기본 `20`) — 자동 스크리닝 상위 후보 수
+- `--screen-end` — 자동 스크리닝 종료 기준일 YYYY-MM-DD
+- `--mcap-min` (기본 `500.0`) — 자동 스크리닝 최소 시총(억원)
+- `--vol-min` (기본 `10.0`) — 자동 스크리닝 최소 평균거래대금(억원)
+- `--cum-mult` (기본 `1.5`) — 시장 평균 누적 대비 배수 임계
+- `--outlier-pct` (기본 `40.0`) — 단일 주간 등락률 이상치 컷
+- `--save-dir` (기본 `reports`) — 자동 생성 스크리닝 결과 저장 폴더
+- `--start-capital` (기본 `5000000`) — 실험 시작금
+- `--target-capital` (기본 `20000000`) — 실험 목표금
+
+**원본 템플릿**: [`src/stockprompt/prompts/templates/h_amp.md.j2`](src/stockprompt/prompts/templates/h_amp.md.j2)
+
+
+### 4. `ma20_pullback` — 월봉 MA20 눌림 + 거래대금 증가 후발 고탄력 후보 분류
+
+**자연어 호출 예시**:
+- "월봉 20선 아래"
+- "MA20 눌림"
+- "후발 고탄력"
+- "눌림 후보"
+- "거래대금 증가 눌림"
+
+**CLI 직접 호출**:
+```bash
+sp prompt ma20_pullback <ticker> [--screen-file ...]
+```
+
+**사용하는 데이터**: `screening_result`
+
+**옵션**:
+- `--screen-file` — 월봉 MA20 눌림 스크리닝 결과 Markdown/CSV/텍스트 파일 경로
+- `--screen-date` — 스크리닝 기준일 YYYY-MM-DD
+- `--source-command` — 원자료를 만든 명령 기록
+- `--auto-screen` (flag (on/off)) — screen-file이 없을 때 KRX 주간 스크리닝을 자동 생성
+- `--screen-weeks` (기본 `4`) — 자동 스크리닝 주 수
+- `--screen-top` (기본 `20`) — 자동 스크리닝 상위 후보 수
+- `--screen-end` — 자동 스크리닝 종료 기준일 YYYY-MM-DD
+- `--mcap-min` (기본 `500.0`) — 자동 스크리닝 최소 시총(억원)
+- `--vol-min` (기본 `10.0`) — 자동 스크리닝 최소 평균거래대금(억원)
+- `--cum-mult` (기본 `1.5`) — 시장 평균 누적 대비 배수 임계
+- `--outlier-pct` (기본 `40.0`) — 단일 주간 등락률 이상치 컷
+- `--save-dir` (기본 `reports`) — 자동 생성 스크리닝 결과 저장 폴더
+
+**원본 템플릿**: [`src/stockprompt/prompts/templates/ma20_pullback.md.j2`](src/stockprompt/prompts/templates/ma20_pullback.md.j2)
+
+
+### 5. `overheat_risk` — 급등/과열 후보 추격금지 및 눌림 재분류
+
+**자연어 호출 예시**:
+- "과열 후보"
+- "추격 금지"
+- "급등주 위험"
+- "눌림 재분류"
+- "OVERHEATED_AVOID"
+
+**CLI 직접 호출**:
+```bash
+sp prompt overheat_risk <ticker> [--screen-file ...]
+```
+
+**사용하는 데이터**: `screening_result`
+
+**옵션**:
+- `--screen-file` — 과열 후보 또는 스크리닝 결과 파일 경로
+- `--screen-date` — 분석 기준일 YYYY-MM-DD
+- `--source-command` — 원자료를 만든 명령 기록
+- `--auto-screen` (flag (on/off)) — screen-file이 없을 때 KRX 주간 스크리닝을 자동 생성
+- `--screen-weeks` (기본 `4`) — 자동 스크리닝 주 수
+- `--screen-top` (기본 `20`) — 자동 스크리닝 상위 후보 수
+- `--screen-end` — 자동 스크리닝 종료 기준일 YYYY-MM-DD
+- `--mcap-min` (기본 `500.0`) — 자동 스크리닝 최소 시총(억원)
+- `--vol-min` (기본 `10.0`) — 자동 스크리닝 최소 평균거래대금(억원)
+- `--cum-mult` (기본 `1.5`) — 시장 평균 누적 대비 배수 임계
+- `--outlier-pct` (기본 `40.0`) — 단일 주간 등락률 이상치 컷
+- `--save-dir` (기본 `reports`) — 자동 생성 스크리닝 결과 저장 폴더
+
+**원본 템플릿**: [`src/stockprompt/prompts/templates/overheat_risk.md.j2`](src/stockprompt/prompts/templates/overheat_risk.md.j2)
+
+
+### 6. `recent_filings_meaning` — 최근 공시 10개를 가져와 각각의 의미와 투자자 관점의 함의를 분석
 
 **자연어 호출 예시**:
 - "<종목명/티커> 최근공시 10개"
@@ -67,7 +209,7 @@ sp prompt recent_filings_meaning <ticker> [--filings-months ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/recent_filings_meaning.md.j2`](src/stockprompt/prompts/templates/recent_filings_meaning.md.j2)
 
 
-### 3. `sample` — 종목 핵심 지표 한 줄 평가
+### 7. `sample` — 종목 핵심 지표 한 줄 평가
 
 **자연어 호출 예시**:
 - "<종목명/티커> 한 줄 평가"
@@ -87,7 +229,40 @@ sp prompt sample <ticker> [--fs-div CFS]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/sample.md.j2`](src/stockprompt/prompts/templates/sample.md.j2)
 
 
-### 4. `trend` — 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
+### 8. `screening` — 바텀업 주간 스크리닝 - 후보 지속가능성 5축 분류
+
+**자연어 호출 예시**:
+- "후보 발굴"
+- "오늘 볼 종목"
+- "바텀업"
+- "스크리닝"
+- "시장에서 뜨는 종목"
+
+**CLI 직접 호출**:
+```bash
+sp prompt screening <ticker> [--screen-file ...]
+```
+
+**사용하는 데이터**: `screening_result`
+
+**옵션**:
+- `--screen-file` — sp screen weekly --save 로 만든 결과 Markdown/텍스트 파일 경로
+- `--screen-date` — 스크리닝 기준일 YYYY-MM-DD
+- `--source-command` — 원자료를 만든 screen 명령 기록
+- `--auto-screen` (flag (on/off)) — screen-file이 없을 때 KRX 주간 스크리닝을 자동 생성
+- `--screen-weeks` (기본 `4`) — 자동 스크리닝 주 수
+- `--screen-top` (기본 `20`) — 자동 스크리닝 상위 후보 수
+- `--screen-end` — 자동 스크리닝 종료 기준일 YYYY-MM-DD
+- `--mcap-min` (기본 `500.0`) — 자동 스크리닝 최소 시총(억원)
+- `--vol-min` (기본 `10.0`) — 자동 스크리닝 최소 평균거래대금(억원)
+- `--cum-mult` (기본 `1.5`) — 시장 평균 누적 대비 배수 임계
+- `--outlier-pct` (기본 `40.0`) — 단일 주간 등락률 이상치 컷
+- `--save-dir` (기본 `reports`) — 자동 생성 스크리닝 결과 저장 폴더
+
+**원본 템플릿**: [`src/stockprompt/prompts/templates/screening.md.j2`](src/stockprompt/prompts/templates/screening.md.j2)
+
+
+### 9. `trend` — 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
 
 **자연어 호출 예시**:
 - "<종목명/티커> 추세 분석"
@@ -112,7 +287,7 @@ sp prompt trend <ticker> [--days ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/trend.md.j2`](src/stockprompt/prompts/templates/trend.md.j2)
 
 
-### 5. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
+### 10. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
 
 **자연어 호출 예시**:
 - "<종목명/티커> 밸류에이션"

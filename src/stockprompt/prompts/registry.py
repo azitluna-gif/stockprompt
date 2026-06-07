@@ -42,6 +42,7 @@ _BUILDER_DATA_NEEDS: dict[str, set[str]] = {
     "multiples_band": {"financials", "shares", "prices"},
     "dcf":            {"financials", "shares", "prices"},
     "trend_report":   set(),  # KRX live, 캐시 불필요
+    "screening_result": set(), # 파일 입력 기반, 캐시 불필요
     "filings":        set(),  # DART live, 캐시 불필요
 }
 

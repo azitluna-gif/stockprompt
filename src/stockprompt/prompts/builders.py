@@ -17,12 +17,14 @@ it in BUILDERS, and they can immediately reference it from any new template.
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 from typing import Any, Callable
 
 import pandas as pd
 
 from stockprompt.adapters import krx as krx_mod
 from stockprompt.services import analysis
+from stockprompt.services import screening as screening_mod
 from stockprompt.services import trend as trend_mod
 from stockprompt.services.valuation import dcf as dcf_mod
 from stockprompt.services.valuation import multiples as mult_mod
@@ -227,6 +229,95 @@ def build_trend_report(
     }
 
 
+def build_screening_result(
+    ticker: str | None,
+    ctx: dict,
+    *,
+    screen_file: str | None = None,
+    screen_date: str | None = None,
+    source_command: str | None = None,
+    auto_screen: bool = False,
+    screen_weeks: int = 4,
+    screen_top: int = 20,
+    screen_end: str | None = None,
+    mcap_min: float = 500.0,
+    vol_min: float = 10.0,
+    cum_mult: float = 1.5,
+    outlier_pct: float = 40.0,
+    save_dir: str = "reports",
+    **_opts,
+) -> dict[str, Any]:
+    """Screening result text for market-level prompt templates.
+
+    A screening prompt does not need a ticker. It can embed a saved screen file,
+    auto-generate one from KRX weekly data, or render a clear missing-data
+    placeholder for smoke checks and docs.
+    """
+    content = ""
+    resolved_path = None
+    missing_reason = None
+    generated = False
+    generated_source = None
+
+    if screen_file:
+        path = Path(screen_file)
+        resolved_path = str(path)
+        if not path.exists():
+            missing_reason = f"screen_file not found: {screen_file}"
+        else:
+            content = path.read_text(encoding="utf-8")
+    elif auto_screen:
+        end_date = date.fromisoformat(screen_end) if screen_end else date.today()
+        wide = screening_mod.fetch_krx_weekly(weeks=screen_weeks, end=end_date)
+        result = screening_mod.screen(
+            wide,
+            weeks=screen_weeks,
+            mcap_min=mcap_min * 1e8,
+            vol_min=vol_min * 1e8,
+            cum_mult=cum_mult,
+            outlier_pct=outlier_pct,
+            top=screen_top,
+        )
+        md = screening_mod.to_markdown(result, weeks=screen_weeks)
+        generated_source = (
+            f"KRX live weekly screen "
+            f"(weeks={screen_weeks}, end={end_date}, top={screen_top}, "
+            f"mcap_min={mcap_min:.0f}억, vol_min={vol_min:.0f}억, "
+            f"cum_mult={cum_mult}, outlier_pct={outlier_pct})"
+        )
+        content = (
+            "# 자동 생성 주간 스크리닝 결과\n\n"
+            f"- 소스: {generated_source}\n\n"
+            f"{md}\n"
+        )
+        out_dir = Path(save_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out_path = out_dir / (
+            f"auto_screen_weekly_{end_date.isoformat()}_"
+            f"w{screen_weeks}_top{screen_top}.md"
+        )
+        out_path.write_text(content, encoding="utf-8")
+        resolved_path = str(out_path)
+        generated = True
+    else:
+        missing_reason = (
+            "screen_file not provided. Run `sp screen weekly --save <path>` "
+            "or add `--auto-screen` so stockprompt can fetch KRX weekly "
+            "screening data automatically."
+        )
+
+    return {
+        "screening": {
+            "screen_date": screen_date or date.today().isoformat(),
+            "screen_file": resolved_path or "-",
+            "source_command": source_command or generated_source or "-",
+            "content": content,
+            "missing_reason": missing_reason,
+            "auto_generated": generated,
+        }
+    }
+
+
 # ---------- filings ----------
 
 # DART 카테고리 코드 → 한국어 라벨
@@ -315,13 +406,14 @@ BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
     "multiples_band": build_multiples_band,
     "dcf": build_dcf,
     "trend_report": build_trend_report,
+    "screening_result": build_screening_result,
     "filings": build_filings,
 }
 
 
 # 모든 빌더가 ticker를 첫 인자로 받는다 (현재 카탈로그 기준).
 # 미래에 ticker가 필요 없는 빌더(시장 전체 스크리닝 등)가 추가되면 이 set으로 분기.
-BUILDERS_NEEDING_TICKER: set[str] = set(BUILDERS.keys())
+BUILDERS_NEEDING_TICKER: set[str] = set(BUILDERS.keys()) - {"screening_result"}
 
 
 def run(needs: list[str], ticker: str | None, opts: dict[str, Any]) -> dict[str, Any]:

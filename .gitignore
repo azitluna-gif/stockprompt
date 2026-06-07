@@ -32,3 +32,7 @@ docs_cache/
 .claude/skills/sp-*/
 # 사용자별 Claude Code 권한 설정 — 시크릿은 아니지만 환경 의존적
 .claude/settings.local.json
+
+# Codex가 자체적으로 만드는 skill 캐시 디렉토리 (.claude/skills/와 중복)
+# 우리 워크플로는 .claude/skills/ 기반이고 Codex는 AGENTS.md만으로 동작.
+.agents/

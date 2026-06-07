@@ -203,8 +203,29 @@ def test_builders_catalog_has_expected_names():
 
     assert set(builders.BUILDERS.keys()) == {
         "ticker_meta", "snapshot", "ratios", "growth",
-        "multiples_band", "dcf", "trend_report", "filings",
+        "multiples_band", "dcf", "trend_report", "screening_result", "filings",
     }
+
+
+def test_screening_result_builder_reads_file(tmp_path: Path):
+    from stockprompt.prompts import builders
+
+    screen = tmp_path / "weekly.md"
+    screen.write_text("# weekly\n\n| 종목 | 값 |\n|---|---|\n| 테스트 | 1 |\n", encoding="utf-8")
+
+    ctx = builders.run(
+        ["screening_result"],
+        ticker=None,
+        opts={
+            "screen_file": str(screen),
+            "screen_date": "2026-05-29",
+            "source_command": "sp screen weekly --save weekly.md",
+        },
+    )
+
+    assert ctx["screening"]["screen_date"] == "2026-05-29"
+    assert "테스트" in ctx["screening"]["content"]
+    assert ctx["screening"]["missing_reason"] is None
 
 
 def test_builders_run_rejects_unknown():
