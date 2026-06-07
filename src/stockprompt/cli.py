@@ -737,15 +737,20 @@ def skill() -> None:
 @click.option("--force", is_flag=True, help="mtime/내용 비교 무시하고 전부 재생성")
 @click.option("--no-clean", is_flag=True, help="템플릿이 사라진 sp-* 폴더를 정리하지 않음")
 @click.option("--skip-agents", is_flag=True, help="AGENTS.md 갱신 건너뜀 (Codex/Cursor 호환 파일)")
-def skill_sync(force: bool, no_clean: bool, skip_agents: bool) -> None:
-    """프롬프트 → SKILL.md + AGENTS.md 동기화.
+@click.option("--skip-catalog", is_flag=True, help="PROMPTS.md 갱신 건너뜀 (사람용 카탈로그)")
+def skill_sync(force: bool, no_clean: bool, skip_agents: bool, skip_catalog: bool) -> None:
+    """프롬프트 → SKILL.md + AGENTS.md + PROMPTS.md 동기화.
 
-    SKILL.md는 Claude Code의 skill 시스템(자연어 자동 매칭)에 등록.
-    AGENTS.md는 Codex/Cursor/Aider 등 다른 CLI가 컨텍스트로 사용.
+    - SKILL.md: Claude Code의 skill 시스템 (자연어 자동 매칭)
+    - AGENTS.md: Codex/Cursor/Aider 등 LLM 컨텍스트
+    - PROMPTS.md: 사람용 카탈로그 (한눈에 보는 프롬프트 목록)
     """
     from stockprompt.prompts import skills
 
-    rep = skills.sync_all(force=force, clean=not no_clean, skip_agents=skip_agents)
+    rep = skills.sync_all(
+        force=force, clean=not no_clean,
+        skip_agents=skip_agents, skip_catalog=skip_catalog,
+    )
     parts = []
     if rep.created:   parts.append(f"신규 {len(rep.created)}개")
     if rep.updated:   parts.append(f"갱신 {len(rep.updated)}개")
@@ -767,6 +772,14 @@ def skill_sync(force: bool, no_clean: bool, skip_agents: bool) -> None:
             console.print("[yellow]~[/yellow] AGENTS.md 갱신")
         elif rep.agents_md == "unchanged":
             console.print("[dim]·[/dim] AGENTS.md 변화없음")
+
+    if not skip_catalog:
+        if rep.prompts_md == "created":
+            console.print("[green]✓[/green] PROMPTS.md 생성 (사람용 카탈로그)")
+        elif rep.prompts_md == "updated":
+            console.print("[yellow]~[/yellow] PROMPTS.md 갱신")
+        elif rep.prompts_md == "unchanged":
+            console.print("[dim]·[/dim] PROMPTS.md 변화없음")
 
 
 @skill.command("list")

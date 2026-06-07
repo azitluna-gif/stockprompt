@@ -75,19 +75,25 @@ OK하시면 push 진행합니다. 메시지 바꾸고 싶으면 알려주세요.
 
 ### 5) git add + commit + push
 
+**중요**: push 전에 **반드시 `sp skill sync` 한 번 실행** — PROMPTS.md(사람용 카탈로그)와 AGENTS.md(LLM 컨텍스트)를 최신화. 친구가 git pull 받았을 때 새 프롬프트가 카탈로그에 보여야 함.
+
 ```bash
-# 안전한 add — 신뢰할 수 있는 파일만
-git add prompts/templates/*.md.j2
-git add AGENTS.md
-git add .claude/skills/<손글씨 skill 폴더>/
+# 0) 카탈로그·컨텍스트 갱신
+sp skill sync
+
+# 1) 신뢰할 수 있는 파일만 명시적으로 add
+git add prompts/templates/*.md.j2     # 새 프롬프트 본문
+git add AGENTS.md                     # LLM 컨텍스트 갱신분
+git add PROMPTS.md                    # 사람용 카탈로그 갱신분
+git add .claude/skills/<손글씨 skill 폴더>/   # 손글씨 skill만 (sp-*는 gitignore라 자동 제외)
 
 # (이미 사용자가 git add . 같이 더 광범위하게 했으면 그대로 두기)
 
-# commit
+# 2) commit
 git -c user.email="<env에서 또는 git config user.email>" -c user.name="<...>" \
   commit -m "<승인된 메시지>"
 
-# push
+# 3) push
 git push 2>&1
 ```
 

@@ -92,7 +92,10 @@ options:
 .venv/bin/sp skill sync
 ```
 
-→ `.claude/skills/sp-<name>/SKILL.md` + `AGENTS.md` 자동 갱신.
+→ 다음 3개 파일이 자동 갱신:
+- `.claude/skills/sp-<name>/SKILL.md` (Claude Code의 자연어 매칭용)
+- `AGENTS.md` (Codex/Cursor 등 LLM 컨텍스트)
+- **`PROMPTS.md` (사람용 카탈로그 — 새 프롬프트가 한눈에 보이는 목록)**
 
 그 다음 실제 동작 검증 (사용자가 종목 안 알려줬으면 005930 기본):
 

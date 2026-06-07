@@ -249,6 +249,93 @@ class TestAgentsMd:
         skills_dir = tmp_path / "skills"
         agents_path = tmp_path / "AGENTS.md"
         _write_template(template_dir, "alpha.md.j2", _basic_template())
-        rep = skills.sync_all(template_dir, skills_dir, agents_path, skip_agents=True)
+        rep = skills.sync_all(template_dir, skills_dir, agents_path,
+                              skip_agents=True, skip_catalog=True)
         assert rep.agents_md == "skipped"
         assert not agents_path.exists()
+
+
+class TestPromptsMd:
+    """PROMPTS.md (사람용 카탈로그) 자동 생성."""
+
+    def test_render_basic(self, tmp_path: Path):
+        _write_template(tmp_path, "alpha.md.j2",
+                        _basic_template(triggers=["<티커> 알파 분석"]))
+        specs = registry.discover(tmp_path)
+        md = skills.render_prompts_md(specs)
+        assert "stockprompt 프롬프트 카탈로그" in md
+        assert "**현재 등록된 프롬프트**: 1개" in md
+        assert "한눈에 보기" in md
+        assert "`alpha`" in md
+        assert "<티커> 알파 분석" in md
+        assert "sp prompt alpha" in md
+        # 마커 포함
+        assert skills.PROMPTS_MD_MARKER_START in md
+        assert skills.PROMPTS_MD_MARKER_END in md
+
+    def test_creates_new_file(self, tmp_path: Path):
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        prompts_path = tmp_path / "PROMPTS.md"
+        _write_template(template_dir, "alpha.md.j2", _basic_template())
+        specs = registry.discover(template_dir)
+        result = skills.sync_prompts_md(specs, prompts_path)
+        assert result == "created"
+        body = prompts_path.read_text()
+        assert "`alpha`" in body
+
+    def test_replaces_between_markers(self, tmp_path: Path):
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        prompts_path = tmp_path / "PROMPTS.md"
+        # 사람이 위에 추가 메모 적은 경우
+        prompts_path.write_text(
+            "# 우리 팀 메모\n\n중요한 내용\n\n"
+            + skills.PROMPTS_MD_MARKER_START + "\n"
+            + "OLD CATALOG\n"
+            + skills.PROMPTS_MD_MARKER_END + "\n"
+        )
+        _write_template(template_dir, "alpha.md.j2", _basic_template())
+        specs = registry.discover(template_dir)
+        result = skills.sync_prompts_md(specs, prompts_path)
+        assert result == "updated"
+        body = prompts_path.read_text()
+        # 사람이 쓴 부분 보존
+        assert "우리 팀 메모" in body
+        assert "중요한 내용" in body
+        # 카탈로그 교체
+        assert "OLD CATALOG" not in body
+        assert "`alpha`" in body
+
+    def test_unchanged_when_identical(self, tmp_path: Path):
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        prompts_path = tmp_path / "PROMPTS.md"
+        _write_template(template_dir, "alpha.md.j2", _basic_template())
+        specs = registry.discover(template_dir)
+        skills.sync_prompts_md(specs, prompts_path)
+        # 두 번째 호출은 unchanged
+        assert skills.sync_prompts_md(specs, prompts_path) == "unchanged"
+
+    def test_sync_all_handles_prompts_md(self, tmp_path: Path):
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        skills_dir = tmp_path / "skills"
+        agents_path = tmp_path / "AGENTS.md"
+        prompts_path = tmp_path / "PROMPTS.md"
+        _write_template(template_dir, "alpha.md.j2", _basic_template())
+        rep = skills.sync_all(template_dir, skills_dir, agents_path, prompts_path)
+        assert rep.prompts_md == "created"
+        assert prompts_path.exists()
+
+    def test_skip_catalog_flag(self, tmp_path: Path):
+        template_dir = tmp_path / "templates"
+        template_dir.mkdir()
+        skills_dir = tmp_path / "skills"
+        agents_path = tmp_path / "AGENTS.md"
+        prompts_path = tmp_path / "PROMPTS.md"
+        _write_template(template_dir, "alpha.md.j2", _basic_template())
+        rep = skills.sync_all(template_dir, skills_dir, agents_path, prompts_path,
+                              skip_agents=True, skip_catalog=True)
+        assert rep.prompts_md == "skipped"
+        assert not prompts_path.exists()
