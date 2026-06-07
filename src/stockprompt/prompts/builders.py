@@ -396,7 +396,7 @@ def build_filings(
     }
 
 
-# ---------- 광수네 스크리닝 (두 달 안정적 상승 + 표준편차 컷) ----------
+# ---------- 안정 상승 스크리닝 (두 달 연속 + 가속 + 표준편차 컷) ----------
 
 def _month_range(months_back: int) -> list[tuple[str, str, str]]:
     """오늘부터 N개월 뒤로 가서 각 월별 (label, start_YYYYMMDD, end_YYYYMMDD).
@@ -431,7 +431,7 @@ def _month_range(months_back: int) -> list[tuple[str, str, str]]:
     return out
 
 
-def build_gwangsoo_screening(
+def build_stable_uptrend_screening(
     ticker: str, ctx: dict, *,
     months_back: int = 2,
     top_n: int = 7,
@@ -439,12 +439,12 @@ def build_gwangsoo_screening(
     markets: str = "KOSPI,KOSDAQ",
     **_opts,
 ) -> dict[str, Any]:
-    """광수네 식 종목 선정: 최근 N개월 연속 양수 상승 + 표준편차 작은 상위 N개.
+    """안정 상승 종목 선정: 최근 N개월 연속 양수 상승 + 표준편차 작은 상위 N개.
 
     데이터 소스: KRX `get_market_price_change_by_ticker` (KRX_ID/PW 필요).
     필터:
       1. 두(N) 달 모두 등락률 >= min_change_pct (기본 0%)
-      2. 최근 달 등락률 > 직전 달 등락률 (가속 — 광수 방식)
+      2. 최근 달 등락률 > 직전 달 등락률 (가속)
       3. 표준편차 ascending (안정적 상승 우선)
     """
     import numpy as np
@@ -515,8 +515,8 @@ def build_gwangsoo_screening(
         rows.append(row)
 
     return {
-        "gwangsoo_rows": rows,
-        "gwangsoo_period": {
+        "stable_uptrend_rows": rows,
+        "stable_uptrend_period": {
             "months": [lbl for lbl, _, _ in months],
             "start": months[0][1],
             "end": months[-1][2],
@@ -540,14 +540,14 @@ BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
     "trend_report": build_trend_report,
     "screening_result": build_screening_result,
     "filings": build_filings,
-    "gwangsoo_screening": build_gwangsoo_screening,
+    "stable_uptrend_screening": build_stable_uptrend_screening,
 }
 
 
 # 모든 빌더가 ticker를 첫 인자로 받는다 (현재 카탈로그 기준).
 # 미래에 ticker가 필요 없는 빌더(시장 전체 스크리닝 등)가 추가되면 이 set으로 분기.
 BUILDERS_NEEDING_TICKER: set[str] = set(BUILDERS.keys()) - {
-    "screening_result", "gwangsoo_screening"
+    "screening_result", "stable_uptrend_screening"
 }
 
 

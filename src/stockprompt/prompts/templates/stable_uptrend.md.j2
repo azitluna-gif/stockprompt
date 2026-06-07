@@ -1,48 +1,48 @@
 ---
-description: 광수네 숙제 - 두 달 안정적 상승 종목 N개 자동 선정 + 3단계 분석 (이유·요약·지속성)
+description: 두 달 연속 안정 상승 + 가속 + 표편 작은 종목 N개 자동 선정 후 3단계 분석 (이유·요약·지속성)
 triggers:
-  - "광수네 숙제"
-  - "광수 숙제"
-  - "이광수 숙제"
-  - "두 달 안정적 상승 종목"
-  - "광수네 복덕방 숙제"
   - "안정 상승 종목 발굴"
-needs: [gwangsoo_screening]
+  - "두 달 연속 상승"
+  - "안정적 상승주"
+  - "꾸준한 상승주"
+  - "두 달 안정적 상승 종목"
+  - "스테이블 업트렌드"
+needs: [stable_uptrend_screening]
 options:
-  months-back: { default: 2, type: int, help: "조회 개월 수 (광수 방식 기본 2)" }
-  top-n: { default: 7, type: int, help: "상위 N개 (광수 방식 기본 7)" }
+  months-back: { default: 2, type: int, help: "조회 개월 수 (기본 2)" }
+  top-n: { default: 7, type: int, help: "상위 N개 (기본 7)" }
   min-change-pct: { default: 10.0, type: float, help: "각 월 최소 등락률 (%). 스팩·소형주 자동 제외" }
   markets: { default: "KOSPI,KOSDAQ", choices: ["KOSPI", "KOSDAQ", "KOSPI,KOSDAQ"], help: "분석 시장" }
 ---
-당신은 광수네 복덕방 (with 이광수) 의 분석 프레임워크를 따라 한국 주식을 학습하는 분석가입니다. 본 분석은 매수/매도 추천이 아닌 **학습용 추상화 훈련**입니다.
+당신은 한국 주식을 학습하는 분석가입니다. 본 분석은 매수/매도 추천이 아닌 **학습용 추상화 훈련**입니다.
 
-# 광수네 숙제 — 안정적 상승 종목 발굴 및 분석
+# 안정 상승 종목 발굴 및 분석
 
 ## 선정 기준 (자동 적용됨)
 
 다음 KRX 데이터로 자동 선정된 종목입니다:
 
-- **기간**: {{ gwangsoo_period.months[0] }} ~ {{ gwangsoo_period.months[-1] }} ({{ gwangsoo_period.months_count }}개월)
-- **시장**: {{ gwangsoo_period.markets|join(' + ') }}
+- **기간**: {{ stable_uptrend_period.months[0] }} ~ {{ stable_uptrend_period.months[-1] }} ({{ stable_uptrend_period.months_count }}개월)
+- **시장**: {{ stable_uptrend_period.markets|join(' + ') }}
 - **필터**:
-  1. 모든 달 등락률 ≥ {{ gwangsoo_period.min_change_pct }}% (연속 상승)
+  1. 모든 달 등락률 ≥ {{ stable_uptrend_period.min_change_pct }}% (연속 상승)
   2. 최근 달 등락률 > 직전 달 등락률 (가속)
   3. 표준편차 작음 (안정적 상승)
-- **상위**: {{ gwangsoo_period.top_n }}개
+- **상위**: {{ stable_uptrend_period.top_n }}개
 
-## 1. 자동 선정 종목 ({{ gwangsoo_rows|length }}개)
+## 1. 자동 선정 종목 ({{ stable_uptrend_rows|length }}개)
 
-| 순위 | 종목코드 | 종목명 | 시장 | {% for m in gwangsoo_period.months %}{{ m }} 등락률 (%) | {% endfor %}차이 | 표준편차 |
-|---|---|---|---|{% for _ in gwangsoo_period.months %}---|{% endfor %}---|---|
-{% for row in gwangsoo_rows -%}
-| {{ loop.index }} | {{ row.ticker }} | {{ row.name }} | {{ row.market }} | {% for m in gwangsoo_period.months %}{{ row[m] }} | {% endfor %}{{ row['차이'] }} | {{ row['표준편차'] }} |
+| 순위 | 종목코드 | 종목명 | 시장 | {% for m in stable_uptrend_period.months %}{{ m }} 등락률 (%) | {% endfor %}차이 | 표준편차 |
+|---|---|---|---|{% for _ in stable_uptrend_period.months %}---|{% endfor %}---|---|
+{% for row in stable_uptrend_rows -%}
+| {{ loop.index }} | {{ row.ticker }} | {{ row.name }} | {{ row.market }} | {% for m in stable_uptrend_period.months %}{{ row[m] }} | {% endfor %}{{ row['차이'] }} | {{ row['표준편차'] }} |
 {% endfor %}
 
 > 철저히 주가 변동(등락률 + 표편)만으로 선정. 펀더멘털·뉴스 보지 않은 정량 결과.
 
-## 2. 분석 요청 — 광수네 숙제 3단계
+## 2. 분석 요청 — 3단계 프레임워크
 
-위 {{ gwangsoo_rows|length }}개 종목 **각각에 대해** 다음 3단계를 수행하세요. **WebSearch + DART 공시 + 컨센서스를 능동적으로 활용**하세요.
+위 {{ stable_uptrend_rows|length }}개 종목 **각각에 대해** 다음 3단계를 수행하세요. **WebSearch + DART 공시 + 컨센서스를 능동적으로 활용**하세요.
 
 ### 첫번째 — 주가 상승 이유를 찾아라
 
@@ -51,11 +51,11 @@ options:
 1. **DART 공시 내용** — 분기보고서, 단일판매·공급계약, 자기주식취득, 잠정실적 등 직전 2-3개월
    - 검색 예: WebFetch DART 또는 `사이트:dart.fss.or.kr {{ '{{name}}' }}`
 2. **중요한 뉴스** — 회사 자체 이슈 + 산업 사이클 + 글로벌 이벤트
-   - 검색 예: `<종목명> 2026년 5월 뉴스`, `<종목명> 상승 이유`
+   - 검색 예: `<종목명> 최근 뉴스`, `<종목명> 상승 이유`
 3. **애널리스트 리포트** — 증권사 발간 리포트 (최근 1-3개월)
-   - 검색 예: `<종목명> 증권사 리포트 2026`, `<종목명> 목표주가`
+   - 검색 예: `<종목명> 증권사 리포트`, `<종목명> 목표주가`
 
-> ⚠️ **최신성 강제**: 2026년 4-5월 발표 자료 우선. 6개월 이상 오래된 것은 가급적 제외.
+> ⚠️ **최신성 강제**: 직전 1-2개월 발표 자료 우선. 6개월 이상 오래된 것은 가급적 제외.
 
 ### 두번째 — 주가 상승 이유를 명확하게 요약하라
 
@@ -84,11 +84,11 @@ options:
 
 | 순위 | 종목명 | 두 달 등락률 | 상승 이유 (한 문장) | 지속성 평가 | 근거 |
 |---|---|---|---|---|---|
-| 1 | (자동) | {% for m in gwangsoo_period.months %}{{ m }} {% endfor %} | (분석) | 🟢/🟡/🔴 | (근거) |
+| 1 | (자동) | {% for m in stable_uptrend_period.months %}{{ m }} {% endfor %} | (분석) | 🟢/🟡/🔴 | (근거) |
 
 마지막에 **한 단락 종합 코멘트**:
 - 이번 달 시장에서 보이는 **공통 테마** (예: HBM·방산·이차전지·로봇 등 메가트렌드)
-- 학습 포인트 (광수 식으로 "이런 패턴은 ___ 시그널"이라는 추상화 한두 줄)
+- 학습 포인트 ("이런 패턴은 ___ 시그널"이라는 추상화 한두 줄)
 
 ## 출력 규칙
 
@@ -96,4 +96,4 @@ options:
 - 매수/매도 추천 표현 절대 금지 — "관찰", "주의", "함의", "학습 포인트" 등 사용
 - 데이터 없으면 "(추정)" 명시
 - 가능한 한 정량 근거 (계약 규모·매출 비중·OPM 변화율 등) 명시
-- 마지막에 면책 한 줄: "본 분석은 광수네 숙제 학습용이며 매수/매도 추천이 아닙니다. 절대 추천종목 아닙니다."
+- 마지막에 면책 한 줄: "본 분석은 학습용이며 매수/매도 추천이 아닙니다. 절대 추천종목 아닙니다."
