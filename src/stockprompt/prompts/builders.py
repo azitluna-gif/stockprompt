@@ -599,6 +599,27 @@ def build_us_market_pulse(
       top_movers: 거래대금/등락률 상하위 N개
       top_industries: 산업(Sub-Industry) 평균 등락률 상위 N개
     """
+    # 사전 의존성 체크 — 신규 의존성이라 옛 환경 친구가 update만 받고
+    # pip install 안 한 경우 친절 안내.
+    _missing = []
+    try:
+        import yfinance  # noqa: F401
+    except ImportError:
+        _missing.append("yfinance")
+    try:
+        import lxml  # noqa: F401
+    except ImportError:
+        _missing.append("lxml")
+    if _missing:
+        raise ValueError(
+            f"이 프롬프트는 추가 라이브러리가 필요합니다: {', '.join(_missing)}\n\n"
+            f"가장 쉬운 해결:\n"
+            f"  자연어로 \"업데이트해줘\" 한 번 더 호출 → 자동 설치됩니다.\n\n"
+            f"또는 터미널에서 직접:\n"
+            f"  .venv/bin/pip install -e \".[dev,viz]\"   (macOS/Linux)\n"
+            f"  .venv\\Scripts\\pip.exe install -e \".[dev,viz]\"   (Windows)"
+        )
+
     from stockprompt.services import us_market as us_mod
 
     tickers, sector_map, industry_map, company_map = us_mod.get_universe()
