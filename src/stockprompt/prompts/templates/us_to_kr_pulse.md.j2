@@ -8,7 +8,7 @@ triggers:
   - "미국장 결산"
   - "글로벌 흐름 한국장 시나리오"
   - "us to kr pulse"
-needs: [us_market_pulse]
+needs: [us_market_pulse, kr_overnight_signals]
 options:
   target-date: { default: "", type: str, help: "기준일 YYYY-MM-DD (빈 값이면 최근 거래일)" }
   top-movers: { default: 15, type: int, help: "거래대금/등락률 상하위 N개" }
@@ -63,6 +63,27 @@ options:
 {% for r in us_pulse_movers.by_loss -%}
 | {{ r.Ticker }} | {{ r.Company }} | {{ r.Sector }} | {{ r["Change(%)"] }} | {{ r["TradingValue($M)"] }} |
 {% endfor %}
+
+---
+
+## 6. 🇰🇷 한국 오버나잇 신호 — 야간선물 대용 + 환율
+
+미국 거래시간 종료 시점의 한국 베타 측정. **EWY가 KRX 야간선물의 실용적 갈음** (미국 장중 한국 시장 변동성을 실시간 반영).
+
+| 지표 | 종가 | 전일 대비 | 기준일 |
+|---|---|---|---|
+| **^KS200** (코스피200 정규장) | {{ kr_overnight.ks200_close or "(N/A)" }} | {{ kr_overnight.ks200_change_pct or "(N/A)" }}% | {{ kr_overnight.ks200_date or "-" }} |
+| **EWY** (NYSE Korea ETF — 야간 신호) | {{ kr_overnight.ewy_close or "(N/A)" }} | {{ kr_overnight.ewy_change_pct or "(N/A)" }}% | {{ kr_overnight.ewy_date or "-" }} |
+| **USD/KRW** (환율) | {{ kr_overnight.usdkrw_close or "(N/A)" }} | {{ kr_overnight.usdkrw_change_pct or "(N/A)" }}% | {{ kr_overnight.usdkrw_date or "-" }} |
+
+{% if kr_overnight.interpretation %}
+**자동 해석:**
+{% for line in kr_overnight.interpretation -%}
+- {{ line }}
+{% endfor %}
+{% endif %}
+
+> ⚠️ **시나리오 가중치 결정 핵심**: EWY 등락률을 3단계의 시나리오 확률에 직접 반영. 야간 -8% 이하면 비관 시나리오 80%+. KRX 정확한 야간선물 종가는 별도 채널(증권사 HTS) 확인 권장.
 
 ---
 

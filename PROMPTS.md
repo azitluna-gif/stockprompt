@@ -385,7 +385,7 @@ sp prompt trend <ticker> [--days ...]
 sp prompt us_to_kr_pulse <ticker> [--target-date ...]
 ```
 
-**사용하는 데이터**: `us_market_pulse`
+**사용하는 데이터**: `us_market_pulse`, `kr_overnight_signals`
 
 **옵션**:
 - `--target-date` (기본 ``) — 기준일 YYYY-MM-DD (빈 값이면 최근 거래일)

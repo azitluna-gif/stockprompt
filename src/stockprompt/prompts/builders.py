@@ -861,6 +861,118 @@ def build_us_market_pulse(
     }
 
 
+# ---------- 한국 오버나잇 신호 (EWY/환율/^KS200) ----------
+
+def build_kr_overnight_signals(
+    ticker: str | None, ctx: dict, *,
+    target_date: str | None = None,
+    **_opts,
+) -> dict[str, Any]:
+    """미국장 마감 시점 한국 베타 신호: ^KS200 정규 + EWY (NYSE Korea ETF) + USD/KRW.
+
+    EWY는 미국 거래시간 동안 한국 베타를 실시간 반영해서 KRX 야간선물의
+    실용적 대용물. EWY -8% 이상 하락이면 다음날 한국장 갭다운 비관 확정.
+    USD/KRW +1% 이상 변동이면 외국인 매매 압력 변화.
+
+    KRX 야간선물 직접 fetch는 세션 처리가 필요해 future-work.
+    """
+    try:
+        import yfinance  # noqa: F401
+    except ImportError:
+        raise ValueError(
+            "yfinance 필요. '업데이트해줘' 자연어 호출 또는\n"
+            "  .venv/bin/pip install -e \".[dev,viz]\""
+        )
+
+    import yfinance as yf
+
+    if target_date:
+        end_dt = pd.Timestamp(target_date) + pd.Timedelta(days=2)
+        start_dt = pd.Timestamp(target_date) - pd.Timedelta(days=7)
+    else:
+        end_dt = pd.Timestamp.now()
+        start_dt = end_dt - pd.Timedelta(days=7)
+
+    tickers = ["^KS200", "EWY", "KRW=X"]
+    data = yf.download(
+        tickers,
+        start=start_dt.strftime("%Y-%m-%d"),
+        end=end_dt.strftime("%Y-%m-%d"),
+        group_by="ticker",
+        progress=False,
+        auto_adjust=False,
+        threads=True,
+    )
+
+    def _latest_two(t: str) -> tuple[float | None, float | None, str | None]:
+        try:
+            df_t = data[t][["Close"]].dropna()
+            if len(df_t) < 2:
+                return None, None, None
+            latest = df_t.index[-1]
+            prev = df_t.index[-2]
+            return (
+                round(float(df_t.loc[latest, "Close"]), 2),
+                round(float(df_t.loc[prev, "Close"]), 2),
+                latest.strftime("%Y-%m-%d"),
+            )
+        except Exception:  # noqa: BLE001
+            return None, None, None
+
+    def _pct(t: float | None, y: float | None) -> float | None:
+        if t is None or y is None or y == 0:
+            return None
+        return round((t - y) / y * 100, 2)
+
+    ks200_t, ks200_y, ks200_d = _latest_two("^KS200")
+    ewy_t, ewy_y, ewy_d = _latest_two("EWY")
+    krw_t, krw_y, krw_d = _latest_two("KRW=X")
+    ewy_chg = _pct(ewy_t, ewy_y)
+    krw_chg = _pct(krw_t, krw_y)
+    ks200_chg = _pct(ks200_t, ks200_y)
+
+    # 시그널 해석 가이드 (LLM이 시나리오 가중치 잡을 때 사용)
+    interpretation: list[str] = []
+    if ewy_chg is not None:
+        if ewy_chg <= -8:
+            interpretation.append(
+                f"⚠️🔴 EWY {ewy_chg}% — 야간선물 하한가급 비관 신호. "
+                f"다음 한국 거래일 갭다운 매우 유력 (시나리오 가중치 80%+)"
+            )
+        elif ewy_chg <= -3:
+            interpretation.append(
+                f"🔴 EWY {ewy_chg}% — 비관 시나리오 가중치 우세 (50-70%)"
+            )
+        elif ewy_chg >= 3:
+            interpretation.append(f"🟢 EWY +{ewy_chg}% — 낙관 시나리오 가능 (30-50%)")
+        else:
+            interpretation.append(f"🟡 EWY {ewy_chg}% — 중립")
+    if krw_chg is not None:
+        if krw_chg >= 1.0:
+            interpretation.append(
+                f"⚠️ USD/KRW +{krw_chg}% — 원화 약세 가속, 외국인 추가 매도 압력"
+            )
+        elif krw_chg <= -1.0:
+            interpretation.append(
+                f"💡 USD/KRW {krw_chg}% — 원화 강세, 외국인 매수 전환 가능 신호"
+            )
+
+    return {
+        "kr_overnight": {
+            "ks200_close": ks200_t,
+            "ks200_change_pct": ks200_chg,
+            "ks200_date": ks200_d,
+            "ewy_close": ewy_t,
+            "ewy_change_pct": ewy_chg,
+            "ewy_date": ewy_d,
+            "usdkrw_close": krw_t,
+            "usdkrw_change_pct": krw_chg,
+            "usdkrw_date": krw_d,
+            "interpretation": interpretation,
+        }
+    }
+
+
 # ---------- catalog ----------
 
 BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
@@ -877,13 +989,15 @@ BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
     "us_market_pulse": build_us_market_pulse,
     "market_adr": build_market_adr,
     "market_indices": build_market_indices,
+    "kr_overnight_signals": build_kr_overnight_signals,
 }
 
 
 # ticker 인자가 필요 없는 빌더 (시장 전체 스캔 등). 나머지는 첫 인자가 ticker.
 BUILDERS_NEEDING_TICKER: set[str] = set(BUILDERS.keys()) - {
-    "screening_result", "stable_uptrend_screening", "us_market_pulse",
-    "market_adr", "market_indices",
+    "screening_result", "stable_uptrend_screening",
+    "us_market_pulse", "market_adr", "market_indices",
+    "kr_overnight_signals",
 }
 
 
