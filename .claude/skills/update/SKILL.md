@@ -32,7 +32,43 @@ git pull --ff-only origin main
 - 로컬 변경이 commit되지 않은 경우 → "stash → pull → stash pop" 안내, 자동 stash는 하지 않음 (사용자 확인 필요)
 - 로컬에 별도 commit 있는 경우 → "git pull --rebase origin main" 권장
 
-### 3) skill 동기화
+### 3) 의존성 변경 감지 → 자동 재설치
+
+pull 받은 commit 중에 `pyproject.toml` 변경이 있는지 확인:
+
+```bash
+git diff --name-only ORIG_HEAD HEAD | grep -qE '^pyproject\.toml$' && echo "deps changed"
+```
+
+`deps changed` 출력되면 — 새 의존성이 추가됐다는 뜻이라 재설치 필요:
+
+```bash
+.venv/bin/pip install --quiet -e ".[dev,viz]"
+```
+
+(Windows: `.venv\Scripts\pip.exe install --quiet -e ".[dev,viz]"`)
+
+post-merge hook이 이 작업을 자동으로 처리하지만, hook이 없는 환경(Windows 등)에서는 update skill이 명시적으로 실행해야 함. 30초~1분 소요.
+
+> 💡 **언제 필요한가**: 새 프롬프트가 외부 라이브러리(예: yfinance, OpenAI client 등)를 추가하는 빌더를 도입한 경우. 의존성이 그대로면 이 단계 건너뜀.
+
+### 3-1) post-merge hook 자가 갱신
+
+`scripts/post-merge.hook` 파일이 이번 pull에 변경됐는지 확인 — 변경됐으면 `.git/hooks/post-merge`에 재복사해서 친구 환경의 hook을 최신화:
+
+```bash
+if git diff --name-only ORIG_HEAD HEAD | grep -qE '^scripts/post-merge\.hook$'; then
+    cp scripts/post-merge.hook .git/hooks/post-merge
+    chmod +x .git/hooks/post-merge
+    echo "✓ post-merge hook 최신화"
+fi
+```
+
+(Windows: `Copy-Item scripts/post-merge.hook .git/hooks/post-merge -Force`)
+
+이 단계 덕분에 hook 로직이 진화해도 친구가 setup.sh를 다시 돌릴 필요 없음.
+
+### 4) skill 동기화
 
 ```bash
 sp skill sync
@@ -40,7 +76,7 @@ sp skill sync
 
 post-merge hook이 이미 돌았더라도 한 번 더 실행 (idempotent — "변화없음" 메시지면 OK). hook이 없는 환경에서는 이 단계가 새 프롬프트의 SKILL.md·AGENTS.md를 만들어줌.
 
-### 4) 결과 요약
+### 5) 결과 요약
 
 사용자에게 보고할 것:
 - pull 받은 commit 개수와 제목들
@@ -84,9 +120,11 @@ skill:
   2) git log HEAD..origin/main --oneline
      → "fddee01 docs: ..." "5a7d678 fix: ..." 표시
   3) git pull --ff-only origin main
-  4) sp skill sync
+  4) git diff --name-only ORIG_HEAD HEAD | grep pyproject.toml
+     → 있으면 .venv/bin/pip install --quiet -e ".[dev,viz]" 자동 실행
+  5) sp skill sync
      → "신규 1개 + abc, 변화없음 3개" 등
-  5) 사용자에게 요약: "최신 commit 2건 받음 (fix·docs)
+  6) 사용자에게 요약: "최신 commit 2건 받음 (fix·docs)
      + 새 skill 'abc' 추가됨. Claude Code 재시작하면 자연어로 호출 가능"
 ```
 
