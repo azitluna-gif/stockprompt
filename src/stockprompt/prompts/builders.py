@@ -396,6 +396,138 @@ def build_filings(
     }
 
 
+# ---------- 광수네 스크리닝 (두 달 안정적 상승 + 표준편차 컷) ----------
+
+def _month_range(months_back: int) -> list[tuple[str, str, str]]:
+    """오늘부터 N개월 뒤로 가서 각 월별 (label, start_YYYYMMDD, end_YYYYMMDD).
+
+    예: months_back=2 + 오늘 6월 7일 → [
+        ('2026-04', '20260401', '20260430'),
+        ('2026-05', '20260501', '20260531'),
+    ]
+    가장 최근 N개월. 진행 중인 이번 달은 데이터가 미완이라 직전 N개월부터 거꾸로.
+    """
+    from datetime import date as _d
+    from calendar import monthrange
+
+    today = _d.today()
+    # 직전 월부터 N개 (예: 6/7이면 5월부터 거꾸로)
+    out = []
+    y, m = today.year, today.month - 1
+    if m == 0:
+        y -= 1
+        m = 12
+    for _ in range(months_back):
+        last_day = monthrange(y, m)[1]
+        start = f"{y:04d}{m:02d}01"
+        end = f"{y:04d}{m:02d}{last_day:02d}"
+        label = f"{y:04d}-{m:02d}"
+        out.append((label, start, end))
+        m -= 1
+        if m == 0:
+            y -= 1
+            m = 12
+    out.reverse()  # 오래된 → 최신 순
+    return out
+
+
+def build_gwangsoo_screening(
+    ticker: str, ctx: dict, *,
+    months_back: int = 2,
+    top_n: int = 7,
+    min_change_pct: float = 10.0,
+    markets: str = "KOSPI,KOSDAQ",
+    **_opts,
+) -> dict[str, Any]:
+    """광수네 식 종목 선정: 최근 N개월 연속 양수 상승 + 표준편차 작은 상위 N개.
+
+    데이터 소스: KRX `get_market_price_change_by_ticker` (KRX_ID/PW 필요).
+    필터:
+      1. 두(N) 달 모두 등락률 >= min_change_pct (기본 0%)
+      2. 최근 달 등락률 > 직전 달 등락률 (가속 — 광수 방식)
+      3. 표준편차 ascending (안정적 상승 우선)
+    """
+    import numpy as np
+    from pykrx import stock
+
+    months = _month_range(months_back)
+    market_list = [m.strip().upper() for m in markets.split(",") if m.strip()]
+
+    # 1) 월별 등락률 dataframe — index=ticker
+    month_dfs: list[pd.DataFrame] = []
+    for label, start_s, end_s in months:
+        merged: pd.DataFrame | None = None
+        for mkt in market_list:
+            try:
+                df = stock.get_market_price_change_by_ticker(start_s, end_s, market=mkt)
+            except Exception:  # noqa: BLE001
+                continue
+            if df is None or df.empty:
+                continue
+            df = df[["종목명", "등락률"]].copy()
+            df["시장"] = mkt
+            merged = pd.concat([merged, df]) if merged is not None else df
+        if merged is None or merged.empty:
+            raise ValueError(
+                f"{label} KRX 등락률 데이터 없음 (KRX_ID/PW 확인). 시장: {market_list}"
+            )
+        merged = merged.rename(columns={"등락률": f"chg_{label}"})
+        month_dfs.append(merged)
+
+    # 2) 월별 데이터 join (티커 기준)
+    base = month_dfs[0][["종목명", "시장", f"chg_{months[0][0]}"]].copy()
+    for df_, (label, _, _) in zip(month_dfs[1:], months[1:], strict=True):
+        base = base.join(df_[[f"chg_{label}"]], how="inner")
+
+    # 3) 필터: 모든 달 양수, 최근 달이 직전 달보다 가속
+    cols = [f"chg_{lbl}" for lbl, _, _ in months]
+    cond_positive = (base[cols] >= min_change_pct).all(axis=1)
+    cond_accel = base[cols[-1]] > base[cols[-2]]  # 최근 달 가속
+    filtered = base[cond_positive & cond_accel].copy()
+
+    # 4) 표준편차 + 차이 계산
+    filtered["차이"] = filtered[cols[-1]] - filtered[cols[-2]]
+    filtered["표준편차"] = filtered[cols].std(axis=1, ddof=0).round(2)
+    filtered = filtered.sort_values(["표준편차", "차이"], ascending=[True, True])
+
+    # 5) 상위 N
+    top = filtered.head(top_n).reset_index().rename(columns={"index": "ticker", "티커": "ticker"})
+
+    # ticker 컬럼 정규화
+    if "ticker" not in top.columns:
+        # 인덱스가 티커였을 수 있음
+        top = filtered.head(top_n).copy()
+        top.index.name = "ticker"
+        top = top.reset_index()
+
+    # ctx용 dict 리스트
+    rows = []
+    for _, r in top.iterrows():
+        row = {
+            "ticker": str(r["ticker"]),
+            "name": str(r.get("종목명", "")),
+            "market": str(r.get("시장", "")),
+            "표준편차": float(r["표준편차"]),
+            "차이": round(float(r["차이"]), 2),
+        }
+        for lbl, _, _ in months:
+            row[lbl] = round(float(r[f"chg_{lbl}"]), 2)
+        rows.append(row)
+
+    return {
+        "gwangsoo_rows": rows,
+        "gwangsoo_period": {
+            "months": [lbl for lbl, _, _ in months],
+            "start": months[0][1],
+            "end": months[-1][2],
+            "months_count": months_back,
+            "top_n": top_n,
+            "min_change_pct": min_change_pct,
+            "markets": market_list,
+        },
+    }
+
+
 # ---------- catalog ----------
 
 BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
@@ -408,12 +540,15 @@ BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
     "trend_report": build_trend_report,
     "screening_result": build_screening_result,
     "filings": build_filings,
+    "gwangsoo_screening": build_gwangsoo_screening,
 }
 
 
 # 모든 빌더가 ticker를 첫 인자로 받는다 (현재 카탈로그 기준).
 # 미래에 ticker가 필요 없는 빌더(시장 전체 스크리닝 등)가 추가되면 이 set으로 분기.
-BUILDERS_NEEDING_TICKER: set[str] = set(BUILDERS.keys()) - {"screening_result"}
+BUILDERS_NEEDING_TICKER: set[str] = set(BUILDERS.keys()) - {
+    "screening_result", "gwangsoo_screening"
+}
 
 
 def run(needs: list[str], ticker: str | None, opts: dict[str, Any]) -> dict[str, Any]:

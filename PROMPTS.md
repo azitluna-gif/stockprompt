@@ -7,7 +7,7 @@
 >
 > 새 프롬프트 만들고 싶다면 → `PROMPT_GUIDE.md` 참고.
 
-**현재 등록된 프롬프트**: 10개 · 마지막 갱신: 2026-06-07
+**현재 등록된 프롬프트**: 11개 · 마지막 갱신: 2026-06-07
 
 ## 한눈에 보기
 
@@ -15,6 +15,7 @@
 |---|---|---|
 | `crosscheck` | 스탁 산출물 교차검증 - 후보 5개 관찰 리스트 정리 | 교차검증 |
 | `disclosure_judge` | 최근 공시를 호재/악재/중립으로 판정하고 종합 모멘텀 점수 산출 | <종목명/티커> 공시 호재 악재 |
+| `gwangsoo_homework` | 광수네 숙제 - 두 달 안정적 상승 종목 N개 자동 선정 + 3단계 분석 (이유·요약·지속성) | 광수네 숙제 |
 | `h_amp` | H-AMP v1.0 - 500만원 한달 4배 단기증폭 실험 후보 분류 | 500만원 한달4배 |
 | `ma20_pullback` | 월봉 MA20 눌림 + 거래대금 증가 후발 고탄력 후보 분류 | 월봉 20선 아래 |
 | `overheat_risk` | 급등/과열 후보 추격금지 및 눌림 재분류 | 과열 후보 |
@@ -84,7 +85,33 @@ sp prompt disclosure_judge <ticker> [--filings-months ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/disclosure_judge.md.j2`](src/stockprompt/prompts/templates/disclosure_judge.md.j2)
 
 
-### 3. `h_amp` — H-AMP v1.0 - 500만원 한달 4배 단기증폭 실험 후보 분류
+### 3. `gwangsoo_homework` — 광수네 숙제 - 두 달 안정적 상승 종목 N개 자동 선정 + 3단계 분석 (이유·요약·지속성)
+
+**자연어 호출 예시**:
+- "광수네 숙제"
+- "광수 숙제"
+- "이광수 숙제"
+- "두 달 안정적 상승 종목"
+- "광수네 복덕방 숙제"
+- "안정 상승 종목 발굴"
+
+**CLI 직접 호출**:
+```bash
+sp prompt gwangsoo_homework <ticker> [--markets KOSPI]
+```
+
+**사용하는 데이터**: `gwangsoo_screening`
+
+**옵션**:
+- `--months-back` (기본 `2`) — 조회 개월 수 (광수 방식 기본 2)
+- `--top-n` (기본 `7`) — 상위 N개 (광수 방식 기본 7)
+- `--min-change-pct` (기본 `10.0`) — 각 월 최소 등락률 (%). 스팩·소형주 자동 제외
+- `--markets` (기본 `KOSPI,KOSDAQ`, 선택지: KOSPI/KOSDAQ/KOSPI,KOSDAQ) — 분석 시장
+
+**원본 템플릿**: [`src/stockprompt/prompts/templates/gwangsoo_homework.md.j2`](src/stockprompt/prompts/templates/gwangsoo_homework.md.j2)
+
+
+### 4. `h_amp` — H-AMP v1.0 - 500만원 한달 4배 단기증폭 실험 후보 분류
 
 **자연어 호출 예시**:
 - "500만원 한달4배"
@@ -122,7 +149,7 @@ sp prompt h_amp <ticker> [--screen-file ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/h_amp.md.j2`](src/stockprompt/prompts/templates/h_amp.md.j2)
 
 
-### 4. `ma20_pullback` — 월봉 MA20 눌림 + 거래대금 증가 후발 고탄력 후보 분류
+### 5. `ma20_pullback` — 월봉 MA20 눌림 + 거래대금 증가 후발 고탄력 후보 분류
 
 **자연어 호출 예시**:
 - "월봉 20선 아래"
@@ -155,7 +182,7 @@ sp prompt ma20_pullback <ticker> [--screen-file ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/ma20_pullback.md.j2`](src/stockprompt/prompts/templates/ma20_pullback.md.j2)
 
 
-### 5. `overheat_risk` — 급등/과열 후보 추격금지 및 눌림 재분류
+### 6. `overheat_risk` — 급등/과열 후보 추격금지 및 눌림 재분류
 
 **자연어 호출 예시**:
 - "과열 후보"
@@ -188,7 +215,7 @@ sp prompt overheat_risk <ticker> [--screen-file ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/overheat_risk.md.j2`](src/stockprompt/prompts/templates/overheat_risk.md.j2)
 
 
-### 6. `recent_filings_meaning` — 최근 공시 10개를 가져와 각각의 의미와 투자자 관점의 함의를 분석
+### 7. `recent_filings_meaning` — 최근 공시 10개를 가져와 각각의 의미와 투자자 관점의 함의를 분석
 
 **자연어 호출 예시**:
 - "<종목명/티커> 최근공시 10개"
@@ -209,7 +236,7 @@ sp prompt recent_filings_meaning <ticker> [--filings-months ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/recent_filings_meaning.md.j2`](src/stockprompt/prompts/templates/recent_filings_meaning.md.j2)
 
 
-### 7. `sample` — 종목 핵심 지표 한 줄 평가
+### 8. `sample` — 종목 핵심 지표 한 줄 평가
 
 **자연어 호출 예시**:
 - "<종목명/티커> 한 줄 평가"
@@ -229,7 +256,7 @@ sp prompt sample <ticker> [--fs-div CFS]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/sample.md.j2`](src/stockprompt/prompts/templates/sample.md.j2)
 
 
-### 8. `screening` — 바텀업 주간 스크리닝 - 후보 지속가능성 5축 분류
+### 9. `screening` — 바텀업 주간 스크리닝 - 후보 지속가능성 5축 분류
 
 **자연어 호출 예시**:
 - "후보 발굴"
@@ -262,7 +289,7 @@ sp prompt screening <ticker> [--screen-file ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/screening.md.j2`](src/stockprompt/prompts/templates/screening.md.j2)
 
 
-### 9. `trend` — 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
+### 10. `trend` — 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
 
 **자연어 호출 예시**:
 - "<종목명/티커> 추세 분석"
@@ -287,7 +314,7 @@ sp prompt trend <ticker> [--days ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/trend.md.j2`](src/stockprompt/prompts/templates/trend.md.j2)
 
 
-### 10. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
+### 11. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
 
 **자연어 호출 예시**:
 - "<종목명/티커> 밸류에이션"
