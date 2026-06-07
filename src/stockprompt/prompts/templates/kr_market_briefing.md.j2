@@ -1,14 +1,13 @@
 ---
 description: "국내 시황 브리핑 — KOSPI/KOSDAQ 12개 지수 종가·등락·등락률 + ADR(20거래일 등락비율) 통합 판정"
 triggers:
-  - "시황 브리핑"
+  - "국장 시황 브리핑"
+  - "국장 브리핑"
   - "국내 시황"
-  - "오늘 시장"
   - "장 마감 브리핑"
-  - "지수 현황"
+  - "국장 지수 현황"
   - "코스피 코스닥 현황"
-  - "시장 브리핑"
-  - "ADR 시황"
+  - "국장 ADR 시황"
 needs: [market_indices, market_adr]
 options:
   adr-window: { default: 20, type: int, help: "ADR 집계 거래일 수" }
