@@ -229,6 +229,87 @@ def build_trend_report(
     }
 
 
+_INDEX_MAP: dict[str, str] = {
+    "1001": "코스피",
+    "1002": "코스피 대형주",
+    "1003": "코스피 중형주",
+    "1004": "코스피 소형주",
+    "2001": "코스닥",
+    "2002": "코스닥 대형주",
+    "2003": "코스닥 중형주",
+    "2004": "코스닥 소형주",
+    "2181": "코스닥 우량기업부",
+    "2182": "코스닥 벤처기업부",
+    "2183": "코스닥 중견기업부",
+    "2184": "코스닥 기술성장기업부",
+}
+
+
+def build_market_indices(
+    ticker: str | None,
+    ctx: dict,
+    **_opts,
+) -> dict[str, Any]:
+    """KOSPI/KOSDAQ 주요 12개 지수 종가·등락·등락률.
+
+    전일 종가 → 당일 종가 기준 등락 계산 (API에 등락률 컬럼 없음).
+    """
+    from datetime import datetime, timedelta
+
+    from dotenv import load_dotenv
+
+    from pykrx import stock as krx_stock
+
+    load_dotenv()
+
+    def _last_two_trading_days() -> tuple[str, str]:
+        dates: list[str] = []
+        d = datetime.today()
+        while len(dates) < 2:
+            d -= timedelta(days=1)
+            if d.weekday() < 5:
+                dates.append(d.strftime("%Y%m%d"))
+        return dates[1], dates[0]  # prev, latest
+
+    prev_dt, latest_dt = _last_two_trading_days()
+
+    rows: list[dict[str, Any]] = []
+    for tid, name in _INDEX_MAP.items():
+        try:
+            df = krx_stock.get_index_ohlcv_by_date(prev_dt, latest_dt, tid)
+            if len(df) >= 2:
+                prev_close = float(df.iloc[-2].iloc[3])
+                close = float(df.iloc[-1].iloc[3])
+                change = round(close - prev_close, 2)
+                change_pct = round(change / prev_close * 100, 2) if prev_close else None
+            elif len(df) == 1:
+                close = float(df.iloc[-1].iloc[3])
+                change = None
+                change_pct = None
+            else:
+                continue
+        except Exception:  # noqa: BLE001
+            continue
+
+        rows.append({
+            "id": tid,
+            "name": name,
+            "market": "KOSPI" if tid.startswith("1") else "KOSDAQ",
+            "close": close,
+            "change": change,
+            "change_pct": change_pct,
+        })
+
+    return {
+        "indices": {
+            "as_of": latest_dt,
+            "rows": rows,
+            "kospi_rows": [r for r in rows if r["market"] == "KOSPI"],
+            "kosdaq_rows": [r for r in rows if r["market"] == "KOSDAQ"],
+        }
+    }
+
+
 def build_market_adr(
     ticker: str | None,
     ctx: dict,
@@ -795,13 +876,14 @@ BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
     "stable_uptrend_screening": build_stable_uptrend_screening,
     "us_market_pulse": build_us_market_pulse,
     "market_adr": build_market_adr,
+    "market_indices": build_market_indices,
 }
 
 
 # ticker 인자가 필요 없는 빌더 (시장 전체 스캔 등). 나머지는 첫 인자가 ticker.
 BUILDERS_NEEDING_TICKER: set[str] = set(BUILDERS.keys()) - {
     "screening_result", "stable_uptrend_screening", "us_market_pulse",
-    "market_adr",
+    "market_adr", "market_indices",
 }
 
 

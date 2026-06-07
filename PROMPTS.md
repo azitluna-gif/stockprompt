@@ -7,7 +7,7 @@
 >
 > 새 프롬프트 만들고 싶다면 → `PROMPT_GUIDE.md` 참고.
 
-**현재 등록된 프롬프트**: 13개 · 마지막 갱신: 2026-06-07
+**현재 등록된 프롬프트**: 14개 · 마지막 갱신: 2026-06-07
 
 ## 한눈에 보기
 
@@ -18,6 +18,7 @@
 | `h_amp` | H-AMP v1.0 - 500만원 한달 4배 단기증폭 실험 후보 분류 | 500만원 한달4배 |
 | `ma20_pullback` | 월봉 MA20 눌림 + 거래대금 증가 후발 고탄력 후보 분류 | 월봉 20선 아래 |
 | `market_adr` | KOSPI/KOSDAQ ADR(등락비율) 산출 — 20거래일 상승·하락 누계로 시장 과열/바닥권 판정 | ADR 계산 |
+| `market_briefing` | 국내 시황 브리핑 — KOSPI/KOSDAQ 12개 지수 종가·등락·등락률 + ADR(20거래일 등락비율) ... | 시황 브리핑 |
 | `overheat_risk` | 급등/과열 후보 추격금지 및 눌림 재분류 | 과열 후보 |
 | `recent_filings_meaning` | 최근 공시 10개를 가져와 각각의 의미와 투자자 관점의 함의를 분석 | <종목명/티커> 최근공시 10개 |
 | `sample` | 종목 핵심 지표 한 줄 평가 | <종목명/티커> 한 줄 평가 |
@@ -181,7 +182,33 @@ sp prompt market_adr <ticker> [--adr-market ALL]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/market_adr.md.j2`](src/stockprompt/prompts/templates/market_adr.md.j2)
 
 
-### 6. `overheat_risk` — 급등/과열 후보 추격금지 및 눌림 재분류
+### 6. `market_briefing` — 국내 시황 브리핑 — KOSPI/KOSDAQ 12개 지수 종가·등락·등락률 + ADR(20거래일 등락비율) 통합 판정
+
+**자연어 호출 예시**:
+- "시황 브리핑"
+- "국내 시황"
+- "오늘 시장"
+- "장 마감 브리핑"
+- "지수 현황"
+- "코스피 코스닥 현황"
+- "시장 브리핑"
+- "ADR 시황"
+
+**CLI 직접 호출**:
+```bash
+sp prompt market_briefing <ticker> [--adr-market ALL]
+```
+
+**사용하는 데이터**: `market_indices`, `market_adr`
+
+**옵션**:
+- `--adr-window` (기본 `20`) — ADR 집계 거래일 수
+- `--adr-market` (기본 `ALL`, 선택지: ALL/KOSPI/KOSDAQ) — ADR 대상 시장
+
+**원본 템플릿**: [`src/stockprompt/prompts/templates/market_briefing.md.j2`](src/stockprompt/prompts/templates/market_briefing.md.j2)
+
+
+### 7. `overheat_risk` — 급등/과열 후보 추격금지 및 눌림 재분류
 
 **자연어 호출 예시**:
 - "과열 후보"
@@ -214,7 +241,7 @@ sp prompt overheat_risk <ticker> [--screen-file ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/overheat_risk.md.j2`](src/stockprompt/prompts/templates/overheat_risk.md.j2)
 
 
-### 7. `recent_filings_meaning` — 최근 공시 10개를 가져와 각각의 의미와 투자자 관점의 함의를 분석
+### 8. `recent_filings_meaning` — 최근 공시 10개를 가져와 각각의 의미와 투자자 관점의 함의를 분석
 
 **자연어 호출 예시**:
 - "<종목명/티커> 최근공시 10개"
@@ -235,7 +262,7 @@ sp prompt recent_filings_meaning <ticker> [--filings-months ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/recent_filings_meaning.md.j2`](src/stockprompt/prompts/templates/recent_filings_meaning.md.j2)
 
 
-### 8. `sample` — 종목 핵심 지표 한 줄 평가
+### 9. `sample` — 종목 핵심 지표 한 줄 평가
 
 **자연어 호출 예시**:
 - "<종목명/티커> 한 줄 평가"
@@ -255,7 +282,7 @@ sp prompt sample <ticker> [--fs-div CFS]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/sample.md.j2`](src/stockprompt/prompts/templates/sample.md.j2)
 
 
-### 9. `screening` — 바텀업 주간 스크리닝 - 후보 지속가능성 5축 분류
+### 10. `screening` — 바텀업 주간 스크리닝 - 후보 지속가능성 5축 분류
 
 **자연어 호출 예시**:
 - "후보 발굴"
@@ -288,7 +315,7 @@ sp prompt screening <ticker> [--screen-file ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/screening.md.j2`](src/stockprompt/prompts/templates/screening.md.j2)
 
 
-### 9. `stable_uptrend` — 두 달 연속 안정 상승 + 가속 + 표편 작은 종목 N개 자동 선정 후 3단계 분석 (이유·요약·지속성)
+### 11. `stable_uptrend` — 두 달 연속 안정 상승 + 가속 + 표편 작은 종목 N개 자동 선정 후 3단계 분석 (이유·요약·지속성)
 
 **자연어 호출 예시**:
 - "안정 상승 종목 발굴"
@@ -317,7 +344,7 @@ sp prompt stable_uptrend <ticker> [--markets KOSPI]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/stable_uptrend.md.j2`](src/stockprompt/prompts/templates/stable_uptrend.md.j2)
 
 
-### 10. `trend` — 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
+### 12. `trend` — 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
 
 **자연어 호출 예시**:
 - "<종목명/티커> 추세 분석"
@@ -342,7 +369,7 @@ sp prompt trend <ticker> [--days ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/trend.md.j2`](src/stockprompt/prompts/templates/trend.md.j2)
 
 
-### 11. `us_to_kr_pulse` — 미국장 일간 스캔(S&P 500 + NASDAQ-100) → 섹터·테마 강세 분석 + 한국장 다음 거래일 시나리오 매핑
+### 13. `us_to_kr_pulse` — 미국장 일간 스캔(S&P 500 + NASDAQ-100) → 섹터·테마 강세 분석 + 한국장 다음 거래일 시나리오 매핑
 
 **자연어 호출 예시**:
 - "미국장 스캔"
@@ -368,30 +395,7 @@ sp prompt us_to_kr_pulse <ticker> [--target-date ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/us_to_kr_pulse.md.j2`](src/stockprompt/prompts/templates/us_to_kr_pulse.md.j2)
 
 
-### 12. `market_adr` — ADR(등락비율) 산출 — KOSPI/KOSDAQ 20거래일 상승·하락 누계로 시장 과열/바닥권 판정
-
-**자연어 호출 예시**:
-- "ADR 계산"
-- "ADR 분석"
-- "등락비율 확인"
-- "시장 ADR"
-- "상승 하락 비율"
-
-**CLI 직접 호출**:
-```bash
-sp prompt market_adr [--adr-window 20] [--adr-market ALL]
-```
-
-**사용하는 데이터**: `market_adr`
-
-**옵션**:
-- `--adr-window` (기본 `20`) — 집계 거래일 수
-- `--adr-market` (기본 `ALL`, 선택지: ALL/KOSPI/KOSDAQ) — 대상 시장
-
-**원본 템플릿**: [`src/stockprompt/prompts/templates/market_adr.md.j2`](src/stockprompt/prompts/templates/market_adr.md.j2)
-
-
-### 13. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
+### 14. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
 
 **자연어 호출 예시**:
 - "<종목명/티커> 밸류에이션"

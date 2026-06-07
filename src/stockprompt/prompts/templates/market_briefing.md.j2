@@ -1,0 +1,83 @@
+---
+description: "국내 시황 브리핑 — KOSPI/KOSDAQ 12개 지수 종가·등락·등락률 + ADR(20거래일 등락비율) 통합 판정"
+triggers:
+  - "시황 브리핑"
+  - "국내 시황"
+  - "오늘 시장"
+  - "장 마감 브리핑"
+  - "지수 현황"
+  - "코스피 코스닥 현황"
+  - "시장 브리핑"
+  - "ADR 시황"
+needs: [market_indices, market_adr]
+options:
+  adr-window: { default: 20, type: int, help: "ADR 집계 거래일 수" }
+  adr-market: { default: "ALL", choices: ["ALL", "KOSPI", "KOSDAQ"], help: "ADR 대상 시장" }
+---
+# 국내 시황 브리핑
+
+기준일: {{ indices.as_of[:4] }}-{{ indices.as_of[4:6] }}-{{ indices.as_of[6:] }} · ADR 집계: 최근 {{ adr.window }}거래일
+
+---
+
+## 1. KOSPI 지수 현황
+
+| 지수 | 종가 | 등락 | 등락률 |
+|------|-----:|-----:|-------:|
+{% for r in indices.kospi_rows %}
+| {{ r.name }} | {{ "%.2f"|format(r.close) }} | {% if r.change is not none %}{{ "%+.2f"|format(r.change) }}{% else %}N/A{% endif %} | {% if r.change_pct is not none %}{{ "%+.2f"|format(r.change_pct) }}%{% else %}N/A{% endif %} |
+{% endfor %}
+
+---
+
+## 2. KOSDAQ 지수 현황
+
+| 지수 | 종가 | 등락 | 등락률 |
+|------|-----:|-----:|-------:|
+{% for r in indices.kosdaq_rows %}
+| {{ r.name }} | {{ "%.2f"|format(r.close) }} | {% if r.change is not none %}{{ "%+.2f"|format(r.change) }}{% else %}N/A{% endif %} | {% if r.change_pct is not none %}{{ "%+.2f"|format(r.change_pct) }}%{% else %}N/A{% endif %} |
+{% endfor %}
+
+---
+
+## 3. ADR (Advance Decline Ratio) — 최근 {{ adr.window }}거래일
+
+| 시장 | 상승 누계 | 하락 누계 | ADR | 판정 |
+|------|----------:|----------:|----:|------|
+{% if adr.kospi_adr is not none %}
+| KOSPI  | {{ adr.kospi_advances }} | {{ adr.kospi_declines }} | {{ adr.kospi_adr }}% | {{ adr.kospi_judgment }} |
+{% endif %}
+{% if adr.kosdaq_adr is not none %}
+| KOSDAQ | {{ adr.kosdaq_advances }} | {{ adr.kosdaq_declines }} | {{ adr.kosdaq_adr }}% | {{ adr.kosdaq_judgment }} |
+{% endif %}
+{% if adr.combined_adr is not none %}
+| **통합** | **{{ adr.kospi_advances + adr.kosdaq_advances }}** | **{{ adr.kospi_declines + adr.kosdaq_declines }}** | **{{ adr.combined_adr }}%** | **{{ adr.combined_judgment }}** |
+{% endif %}
+
+> ADR 기준: 120%+ 과열 / 75~120% 중립 / 75%- 바닥권
+
+---
+
+## 4. 일별 KOSPI 상승/하락 추이
+
+| 날짜 | 상승 | 하락 | 일별 비율 |
+|------|-----:|-----:|----------:|
+{% for row in adr.daily_rows %}
+| {{ row.date[:4] }}-{{ row.date[4:6] }}-{{ row.date[6:] }} | {{ row.kospi_adv }} | {{ row.kospi_dec }} | {{ row.kospi_ratio }}% |
+{% endfor %}
+
+---
+
+## 분석 요청
+
+위 데이터를 바탕으로 다음을 작성해 주세요.
+
+1. **지수 전반 흐름 요약** — KOSPI·KOSDAQ 대형/중형/소형 지수의 등락률 패턴을 보고 오늘 시장이 어떤 성격(대형주 주도·소형주 강세·전반적 하락 등)이었는지 한 단락으로 서술하세요.
+
+2. **KOSDAQ 섹터별 진단** — 우량기업부·벤처기업부·중견기업부·기술성장기업부 4개 부의 등락을 비교해 어느 부가 강하고 약했는지, 그 의미를 짚어주세요.
+
+3. **ADR 국면 판단** — 현재 ADR 수치와 20거래일 일별 추이를 보고 시장 매수세/매도세의 흐름을 서술하고, 과열·중립·바닥권 중 어느 국면인지 근거와 함께 설명하세요.
+
+4. **종합 시황 한 줄 결론** — 지수 흐름 + ADR을 종합해 현재 시장 상태를 한 문장으로 정리하세요.
+
+매수/매도 추천이 아닌 객관적 시장 분석으로 작성해 주세요.
