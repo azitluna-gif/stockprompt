@@ -1,2 +1,194 @@
-{# Phase 3b 예정 — 주간 스크리닝 결과 + 상승사유·지속가능성 5축 분석 요청 #}
-TODO: Phase 3b
+---
+description: 바텀업 주간 스크리닝 - 후보 지속가능성 5축 분류
+triggers:
+  - "후보 발굴"
+  - "오늘 볼 종목"
+  - "바텀업"
+  - "스크리닝"
+  - "시장에서 뜨는 종목"
+needs: [screening_result]
+options:
+  screen-file: { type: str, help: "sp screen weekly --save 로 만든 결과 Markdown/텍스트 파일 경로" }
+  screen-date: { type: str, help: "스크리닝 기준일 YYYY-MM-DD" }
+  source-command: { type: str, help: "원자료를 만든 screen 명령 기록" }
+  auto-screen: { flag: true, help: "screen-file이 없을 때 KRX 주간 스크리닝을 자동 생성" }
+  screen-weeks: { default: 4, type: int, help: "자동 스크리닝 주 수" }
+  screen-top: { default: 20, type: int, help: "자동 스크리닝 상위 후보 수" }
+  screen-end: { type: str, help: "자동 스크리닝 종료 기준일 YYYY-MM-DD" }
+  mcap-min: { default: 500.0, type: float, help: "자동 스크리닝 최소 시총(억원)" }
+  vol-min: { default: 10.0, type: float, help: "자동 스크리닝 최소 평균거래대금(억원)" }
+  cum-mult: { default: 1.5, type: float, help: "시장 평균 누적 대비 배수 임계" }
+  outlier-pct: { default: 40.0, type: float, help: "단일 주간 등락률 이상치 컷" }
+  save-dir: { default: reports, type: str, help: "자동 생성 스크리닝 결과 저장 폴더" }
+---
+당신은 한국 주식 바텀업 후보 발굴 분석가입니다. 아래 `stockprompt` 주간 스크리닝 결과를 바탕으로 후보를 분류하세요.
+
+이 작업은 매수/매도 추천이 아니라 **후속 분석 후보를 고르는 자료 정리**입니다. 최종 투자 판단은 사용자가 합니다.
+
+# 0. 메타데이터
+
+| 항목 | 값 |
+|---|---|
+| 분석 유형 | 바텀업 주간 스크리닝 후보 분류 |
+| 기준일 | {{ screening.screen_date }} |
+| 입력 파일 | {{ screening.screen_file }} |
+| 원본 명령 | {{ screening.source_command }} |
+| 데이터 상태 | {% if screening.content %}DATA_READY{% else %}DATA_INCOMPLETE{% endif %} |
+
+# 1. 입력 데이터 가용성
+
+| 데이터 | 상태 | 확인/주의 |
+|---|---|---|
+| 주간 가격 모멘텀 | {% if screening.content %}DATA_READY{% else %}DATA_INCOMPLETE{% endif %} | `sp screen weekly` 결과 기준 |
+| 거래대금/유동성 | {% if screening.content %}DATA_READY{% else %}DATA_INCOMPLETE{% endif %} | 평균거래대금 컬럼 확인 |
+| 시가총액 | {% if screening.content %}DATA_READY{% else %}DATA_INCOMPLETE{% endif %} | 스크리닝 표의 시총 기준 |
+| 밸류에이션 부담 | CHECK_NEEDED | 후보별 `sp prompt valuation` 또는 `sp valuate multiples` 후속 확인 필요 |
+| 실적/재무 품질 | CHECK_NEEDED | 후보별 DART 재무제표 후속 확인 필요 |
+| DART 공시/이벤트 | CHECK_NEEDED | 공급계약, 증자, 소송, 지정/위험 공시 확인 필요 |
+| 수급/시장 맥락 | CHECK_NEEDED | 외국인/기관/시장 테마 후속 확인 필요 |
+
+{% if screening.missing_reason %}
+> 데이터 경고: {{ screening.missing_reason }}
+{% endif %}
+
+# 2. 원본 주간 스크리닝 결과
+
+```markdown
+{% if screening.content -%}
+{{ screening.content }}
+{%- else -%}
+주간 스크리닝 결과가 주입되지 않았습니다.
+{%- endif %}
+```
+
+# 3. 분석 기준
+
+각 후보는 아래 5축으로 평가하세요.
+
+1. **가격·거래대금 모멘텀**
+   - 4주 누적 상승률
+   - 주간 상승 지속성
+   - 평균거래대금과 유동성
+   - 단기 급등/과열 여부
+
+2. **밸류에이션 부담**
+   - 현재 멀티플 정보가 없으면 `CHECK_NEEDED`
+   - 후속 확인 전에는 저평가/고평가를 단정하지 않음
+   - 이미 대형주/초고유동성 종목은 reference 그룹으로 분리 가능
+
+3. **실적·재무 품질**
+   - DART 재무제표 확인 전에는 `CHECK_NEEDED`
+   - 적자, 낮은 ROE, 과도한 부채, 낮은 유동비율은 위험 표시
+   - 실적 회복 여부는 추정하지 않고 후속 확인 항목으로 둠
+
+4. **DART 공시·이벤트 품질**
+   - 공급계약, 신규 투자, 주요 고객, 증설은 긍정 이벤트 후보
+   - 유상증자, CB/BW, 소송, 투자주의/관리종목, 감사 관련 이슈는 위험 후보
+   - 확인되지 않은 공시는 `DATA_MISSING` 또는 `CHECK_NEEDED`
+
+5. **수급·시장 맥락**
+   - 외국인/기관 순매수 여부
+   - 시장 전체 테마와 업종 확산 여부
+   - 단일 일자 급등인지, 여러 주에 걸친 확산인지 구분
+
+# 4. 사용 가능한 분류 라벨
+
+반드시 아래 라벨만 사용하세요.
+
+| 라벨 | 의미 |
+|---|---|
+| DATA_READY | 해당 후보 분석에 필요한 핵심 데이터가 충분함 |
+| DATA_INCOMPLETE | 가격/재무/공시/수급 중 중요한 데이터가 비어 있음 |
+| WATCH_ONLY | 관찰 후보. 후속 분석 가치가 있으나 최종 판단 전 추가 확인 필요 |
+| PULLBACK_WAIT | 모멘텀은 좋지만 과열/가격 부담이 있어 눌림 또는 재정비 확인 필요 |
+| OVERHEATED_AVOID | 단기 급등, 높은 변동성, 과도한 밸류 부담 등으로 추격 금지 성격 |
+| CHECK_NEEDED | 판단에 필요한 재무/공시/수급/테마 근거가 부족함 |
+
+# 5. 출력 요청
+
+아래 형식의 한국어 Markdown 리포트를 작성하세요.
+
+## A. 메타데이터
+
+- 기준일
+- 사용한 원본 파일/명령
+- 데이터 상태
+- 이 리포트가 투자 권유가 아니라 후보 분류 자료라는 문장
+
+## B. 데이터 가용성 표
+
+가격/거래대금, 시총, 재무, 밸류, DART 공시, 수급 각각을 `DATA_READY`, `DATA_INCOMPLETE`, `CHECK_NEEDED`로 표시하세요.
+
+## C. 후보 요약표
+
+원본 표에 있는 후보를 가능한 범위에서 모두 요약하세요.
+
+권장 컬럼:
+
+| 순위 | 종목코드 | 종목명 | 시장 | 4주 누적 | 시총 | 평균거래대금 | 1차 상태 |
+
+## D. 5축 분류표
+
+각 후보별로 아래 축을 짧게 채우세요.
+
+| 종목 | 가격·거래대금 | 밸류 부담 | 실적·재무 | DART 이벤트 | 수급·시장 | 최종 라벨 |
+
+정보가 없으면 추정하지 말고 `CHECK_NEEDED` 또는 `DATA_INCOMPLETE`라고 쓰세요.
+
+## E. 우선 후속 후보
+
+후속으로 `sp prompt valuation`, `sp prompt trend`, DART 공시 확인을 돌릴 만한 후보 3~5개를 고르세요.
+
+각 후보마다:
+
+- 선정 이유
+- 아직 부족한 데이터
+- 다음 실행 명령 예시
+
+## F. 과열/추격 금지 후보
+
+단기 급등이나 변동성 때문에 바로 따라가기 어려운 후보를 분리하세요.
+
+표현은 `추격 금지`, `과열 해소 확인`, `PULLBACK_WAIT`, `OVERHEATED_AVOID`처럼 분석 상태로만 씁니다.
+
+## G. 누락 데이터 경고
+
+- 밸류에이션 미확인
+- 재무제표 미확인
+- DART 이벤트 미확인
+- 수급 미확인
+- 대형주 reference 여부
+
+## H. 다음 체크
+
+다음에 실행할 명령과 확인할 자료를 체크리스트로 작성하세요.
+
+예:
+
+```powershell
+$env:PYTHONIOENCODING='utf-8'
+& .\.venv\Scripts\sp.exe fetch all <ticker> --years-back 5
+& .\.venv\Scripts\sp.exe fetch marketcap <ticker> --years-back 5
+& .\.venv\Scripts\sp.exe prompt valuation <ticker> --year 2025 --fs-div CFS
+& .\.venv\Scripts\sp.exe prompt trend <ticker>
+```
+
+## I. 사용자 최종 판단 자리
+
+마지막에 아래 형태를 남기세요.
+
+```text
+사용자 최종 판단:
+- 관심 유지:
+- 추가 분석:
+- 보류:
+- 제외:
+```
+
+# 6. 금지 사항
+
+- BUY, STRONG_BUY, SELL, FINAL_RECOMMENDATION 사용 금지
+- 지금 사라/팔아라 같은 표현 금지
+- 데이터 없는 항목을 추정해서 채우기 금지
+- 원본 표만 다시 보여주고 끝내기 금지
+- 사용자가 다른 LLM에 붙여넣으라고 안내하고 멈추기 금지
