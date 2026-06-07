@@ -315,7 +315,11 @@ sp prompt screening <ticker> [--screen-file ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/screening.md.j2`](src/stockprompt/prompts/templates/screening.md.j2)
 
 
+<<<<<<< HEAD
 ### 11. `stable_uptrend` — 두 달 연속 안정 상승 + 가속 + 표편 작은 종목 N개 자동 선정 후 3단계 분석 (이유·요약·지속성)
+=======
+### 10. `stable_uptrend` — 두 달 연속 안정 상승 + 가속 + 표편 작은 종목 N개 자동 선정 후 3단계 분석 (이유·요약·지속성)
+>>>>>>> a652b96 (chore(PROMPTS.md): rebase 후 sync 결과 반영 (market_adr 카탈로그 등록))
 
 **자연어 호출 예시**:
 - "안정 상승 종목 발굴"
@@ -344,7 +348,11 @@ sp prompt stable_uptrend <ticker> [--markets KOSPI]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/stable_uptrend.md.j2`](src/stockprompt/prompts/templates/stable_uptrend.md.j2)
 
 
+<<<<<<< HEAD
 ### 12. `trend` — 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
+=======
+### 11. `trend` — 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
+>>>>>>> a652b96 (chore(PROMPTS.md): rebase 후 sync 결과 반영 (market_adr 카탈로그 등록))
 
 **자연어 호출 예시**:
 - "<종목명/티커> 추세 분석"
@@ -369,7 +377,11 @@ sp prompt trend <ticker> [--days ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/trend.md.j2`](src/stockprompt/prompts/templates/trend.md.j2)
 
 
+<<<<<<< HEAD
 ### 13. `us_to_kr_pulse` — 미국장 일간 스캔(S&P 500 + NASDAQ-100) → 섹터·테마 강세 분석 + 한국장 다음 거래일 시나리오 매핑
+=======
+### 12. `us_to_kr_pulse` — 미국장 일간 스캔(S&P 500 + NASDAQ-100) → 섹터·테마 강세 분석 + 한국장 다음 거래일 시나리오 매핑
+>>>>>>> a652b96 (chore(PROMPTS.md): rebase 후 sync 결과 반영 (market_adr 카탈로그 등록))
 
 **자연어 호출 예시**:
 - "미국장 스캔"
@@ -395,7 +407,11 @@ sp prompt us_to_kr_pulse <ticker> [--target-date ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/us_to_kr_pulse.md.j2`](src/stockprompt/prompts/templates/us_to_kr_pulse.md.j2)
 
 
+<<<<<<< HEAD
 ### 14. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
+=======
+### 13. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
+>>>>>>> a652b96 (chore(PROMPTS.md): rebase 후 sync 결과 반영 (market_adr 카탈로그 등록))
 
 **자연어 호출 예시**:
 - "<종목명/티커> 밸류에이션"
