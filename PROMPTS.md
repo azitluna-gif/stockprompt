@@ -7,13 +7,14 @@
 >
 > 새 프롬프트 만들고 싶다면 → `PROMPT_GUIDE.md` 참고.
 
-**현재 등록된 프롬프트**: 4개 · 마지막 갱신: 2026-06-07
+**현재 등록된 프롬프트**: 5개 · 마지막 갱신: 2026-06-07
 
 ## 한눈에 보기
 
 | 이름 | 설명 | 자연어 트리거 (예시) |
 |---|---|---|
 | `disclosure_judge` | 최근 공시를 호재/악재/중립으로 판정하고 종합 모멘텀 점수 산출 | <종목명/티커> 공시 호재 악재 |
+| `recent_filings_meaning` | 최근 공시 10개를 가져와 각각의 의미와 투자자 관점의 함의를 분석 | <종목명/티커> 최근공시 10개 |
 | `sample` | 종목 핵심 지표 한 줄 평가 | <종목명/티커> 한 줄 평가 |
 | `trend` | 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단 | <종목명/티커> 추세 분석 |
 | `valuation` | 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야) | <종목명/티커> 밸류에이션 |
@@ -45,7 +46,28 @@ sp prompt disclosure_judge <ticker> [--filings-months ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/disclosure_judge.md.j2`](src/stockprompt/prompts/templates/disclosure_judge.md.j2)
 
 
-### 2. `sample` — 종목 핵심 지표 한 줄 평가
+### 2. `recent_filings_meaning` — 최근 공시 10개를 가져와 각각의 의미와 투자자 관점의 함의를 분석
+
+**자연어 호출 예시**:
+- "<종목명/티커> 최근공시 10개"
+- "<종목명/티커> 최근 공시 의미"
+- "<종목명/티커> 공시별 의미 분석"
+- "<종목명/티커> 최근 공시 10개 분석"
+
+**CLI 직접 호출**:
+```bash
+sp prompt recent_filings_meaning <ticker> [--filings-months ...]
+```
+
+**사용하는 데이터**: `ticker_meta` (종목명·시장·기준일), `snapshot` (현재가·시총·TTM 멀티플), `filings` (최근 6개월 공시)
+
+**옵션**:
+- `--filings-months` (기본 `6`) — 공시 조회 기간 (개월)
+
+**원본 템플릿**: [`src/stockprompt/prompts/templates/recent_filings_meaning.md.j2`](src/stockprompt/prompts/templates/recent_filings_meaning.md.j2)
+
+
+### 3. `sample` — 종목 핵심 지표 한 줄 평가
 
 **자연어 호출 예시**:
 - "<종목명/티커> 한 줄 평가"
@@ -65,7 +87,7 @@ sp prompt sample <ticker> [--fs-div CFS]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/sample.md.j2`](src/stockprompt/prompts/templates/sample.md.j2)
 
 
-### 3. `trend` — 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
+### 4. `trend` — 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
 
 **자연어 호출 예시**:
 - "<종목명/티커> 추세 분석"
@@ -90,7 +112,7 @@ sp prompt trend <ticker> [--days ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/trend.md.j2`](src/stockprompt/prompts/templates/trend.md.j2)
 
 
-### 4. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
+### 5. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
 
 **자연어 호출 예시**:
 - "<종목명/티커> 밸류에이션"
