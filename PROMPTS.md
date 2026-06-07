@@ -7,35 +7,115 @@
 >
 > 새 프롬프트 만들고 싶다면 → `PROMPT_GUIDE.md` 참고.
 
-**현재 등록된 프롬프트**: 1개 · 마지막 갱신: 2026-06-07
+**현재 등록된 프롬프트**: 4개 · 마지막 갱신: 2026-06-07
 
 ## 한눈에 보기
 
 | 이름 | 설명 | 자연어 트리거 (예시) |
 |---|---|---|
-| `alpha` | 테스트 프롬프트 | "alpha" |
+| `disclosure_judge` | 최근 공시를 호재/악재/중립으로 판정하고 종합 모멘텀 점수 산출 | <종목명/티커> 공시 호재 악재 |
+| `sample` | 종목 핵심 지표 한 줄 평가 | <종목명/티커> 한 줄 평가 |
+| `trend` | 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단 | <종목명/티커> 추세 분석 |
+| `valuation` | 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야) | <종목명/티커> 밸류에이션 |
 
 ---
 
 ## 각 프롬프트 상세
 
 
-### 1. `alpha` — 테스트 프롬프트
+### 1. `disclosure_judge` — 최근 공시를 호재/악재/중립으로 판정하고 종합 모멘텀 점수 산출
 
 **자연어 호출 예시**:
-- "alpha 분석" (자연어 트리거가 frontmatter에 없음)
+- "<종목명/티커> 공시 호재 악재"
+- "<종목명/티커> 공시 판정"
+- "<종목명/티커> 공시 모멘텀"
+- "<종목명/티커> 공시 평가"
+- "<종목명/티커> 최근 공시 분석"
 
 **CLI 직접 호출**:
 ```bash
-sp prompt alpha <ticker> [--fs-div CFS]
+sp prompt disclosure_judge <ticker> [--filings-months ...]
 ```
 
-**사용하는 데이터**: `ticker_meta` (종목명·시장·기준일)
+**사용하는 데이터**: `ticker_meta` (종목명·시장·기준일), `snapshot` (현재가·시총·TTM 멀티플), `filings` (최근 6개월 공시)
 
 **옵션**:
-- `--fs-div` (기본 `CFS`, 선택지: CFS/OFS)
+- `--filings-months` (기본 `6`) — 공시 조회 기간 (개월)
 
-**원본 템플릿**: [`src/stockprompt/prompts/templates/alpha.md.j2`](src/stockprompt/prompts/templates/alpha.md.j2)
+**원본 템플릿**: [`src/stockprompt/prompts/templates/disclosure_judge.md.j2`](src/stockprompt/prompts/templates/disclosure_judge.md.j2)
+
+
+### 2. `sample` — 종목 핵심 지표 한 줄 평가
+
+**자연어 호출 예시**:
+- "<종목명/티커> 한 줄 평가"
+- "<종목명/티커> 핵심 지표 분석"
+- "<종목명/티커> 빠른 분석"
+
+**CLI 직접 호출**:
+```bash
+sp prompt sample <ticker> [--fs-div CFS]
+```
+
+**사용하는 데이터**: `ticker_meta` (종목명·시장·기준일), `snapshot` (현재가·시총·TTM 멀티플), `ratios` (재무비율 (ROE/EPS/마진))
+
+**옵션**:
+- `--fs-div` (기본 `CFS`, 선택지: CFS/OFS) — 재무제표 구분 (연결/별도)
+
+**원본 템플릿**: [`src/stockprompt/prompts/templates/sample.md.j2`](src/stockprompt/prompts/templates/sample.md.j2)
+
+
+### 3. `trend` — 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
+
+**자연어 호출 예시**:
+- "<종목명/티커> 추세 분석"
+- "<종목명/티커> 진입 검토"
+- "<종목명/티커> Holy Grail"
+- "<종목명/티커> 손절선"
+
+**CLI 직접 호출**:
+```bash
+sp prompt trend <ticker> [--days ...]
+```
+
+**사용하는 데이터**: `ticker_meta` (종목명·시장·기준일), `trend_report` (추세·HolyGrail·수급)
+
+**옵션**:
+- `--days` (기본 `300`) — 일봉 데이터 조회 일수
+- `--hold` (flag (on/off)) — 보유자 모드 (--entry, --entry-date 필수)
+- `--entry` — (보유) 진입가 원
+- `--entry-date` — (보유) 진입일 YYYY-MM-DD
+- `--stop` — (보유) 현재 손절가 원
+
+**원본 템플릿**: [`src/stockprompt/prompts/templates/trend.md.j2`](src/stockprompt/prompts/templates/trend.md.j2)
+
+
+### 4. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
+
+**자연어 호출 예시**:
+- "<종목명/티커> 밸류에이션"
+- "<종목명/티커> 적정주가"
+- "<종목명/티커> Bull Base Bear 분석"
+- "<종목명/티커> 목표주가"
+
+**CLI 직접 호출**:
+```bash
+sp prompt valuation <ticker> [--fs-div CFS]
+```
+
+**사용하는 데이터**: `ticker_meta` (종목명·시장·기준일), `snapshot` (현재가·시총·TTM 멀티플), `ratios` (재무비율 (ROE/EPS/마진)), `growth` (5년 매출/이익 추이), `multiples_band` (5년 PER/PBR/PSR 밴드), `dcf` (DCF 적정가 + 민감도), `filings` (최근 6개월 공시)
+
+**옵션**:
+- `--fs-div` (기본 `CFS`, 선택지: CFS/OFS) — 재무제표 구분 (연결/별도)
+- `--year` — 기준 사업연도 (default: 가장 최근)
+- `--wacc` (기본 `0.09`) — WACC
+- `--g` (기본 `0.02`) — 영구성장률 (terminal growth)
+- `--projection-growth` — projection growth (생략시 CAGR에서 자동)
+- `--projection-years` (기본 `5`)
+- `--history-years` (기본 `5`)
+- `--no-sensitivity` (flag (on/off)) — WACC×g 민감도 표 생략
+
+**원본 템플릿**: [`src/stockprompt/prompts/templates/valuation.md.j2`](src/stockprompt/prompts/templates/valuation.md.j2)
 
 
 

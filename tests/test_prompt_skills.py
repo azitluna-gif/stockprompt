@@ -114,7 +114,7 @@ class TestSyncAll:
         _write_template(template_dir, "beta.md.j2", _basic_template())
 
         # skip_agents=True: 실제 프로젝트의 AGENTS.md 건드리지 않게 격리
-        rep = skills.sync_all(template_dir, skills_dir, skip_agents=True)
+        rep = skills.sync_all(template_dir, skills_dir, skip_agents=True, skip_catalog=True)
         assert sorted(rep.created) == ["alpha", "beta"]
         assert (skills_dir / "sp-alpha" / "SKILL.md").exists()
         assert (skills_dir / "sp-beta" / "SKILL.md").exists()
@@ -125,11 +125,11 @@ class TestSyncAll:
         skills_dir = tmp_path / "skills"
         _write_template(template_dir, "alpha.md.j2", _basic_template())
         _write_template(template_dir, "beta.md.j2", _basic_template())
-        skills.sync_all(template_dir, skills_dir, skip_agents=True)
+        skills.sync_all(template_dir, skills_dir, skip_agents=True, skip_catalog=True)
 
         # alpha 템플릿 제거 → 다음 sync 때 sp-alpha 폴더가 고아로 정리되어야
         (template_dir / "alpha.md.j2").unlink()
-        rep = skills.sync_all(template_dir, skills_dir, clean=True, skip_agents=True)
+        rep = skills.sync_all(template_dir, skills_dir, clean=True, skip_agents=True, skip_catalog=True)
         assert "sp-alpha" in rep.removed
         assert not (skills_dir / "sp-alpha").exists()
         assert (skills_dir / "sp-beta").exists()
@@ -143,7 +143,7 @@ class TestSyncAll:
         (skills_dir / "weekly-screening" / "SKILL.md").write_text("legacy\n")
 
         _write_template(template_dir, "alpha.md.j2", _basic_template())
-        skills.sync_all(template_dir, skills_dir, clean=True, skip_agents=True)
+        skills.sync_all(template_dir, skills_dir, clean=True, skip_agents=True, skip_catalog=True)
 
         # 기존 skill 그대로
         assert (skills_dir / "weekly-screening" / "SKILL.md").read_text() == "legacy\n"
@@ -239,7 +239,9 @@ class TestAgentsMd:
         skills_dir = tmp_path / "skills"
         agents_path = tmp_path / "AGENTS.md"
         _write_template(template_dir, "alpha.md.j2", _basic_template())
-        rep = skills.sync_all(template_dir, skills_dir, agents_path)
+        # skip_catalog=True: 실제 프로젝트의 PROMPTS.md 건드리지 않게 격리
+        rep = skills.sync_all(template_dir, skills_dir, agents_path,
+                              skip_catalog=True)
         assert rep.agents_md == "created"
         assert agents_path.exists()
 
