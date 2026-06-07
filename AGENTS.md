@@ -70,6 +70,13 @@
 - **동작**: stdout으로 받은 프롬프트의 분석 요청 섹션에 따라 응답.
 
 
+### KOSPI/KOSDAQ ADR(등락비율) 산출 — 20거래일 상승·하락 누계로 시장 과열/바닥권 판정
+- **자연어 트리거**: "ADR 계산", "ADR 분석", "등락비율 확인", "시장 ADR", "상승 하락 비율"
+- **명령**: `sp prompt market_adr <ticker> [--adr-market ALL]`
+- **옵션**: `--adr-window` (기본 20), `--adr-market` (기본 ALL)
+- **동작**: stdout으로 받은 프롬프트의 분석 요청 섹션에 따라 응답.
+
+
 ### 급등/과열 후보 추격금지 및 눌림 재분류
 - **자연어 트리거**: "과열 후보", "추격 금지", "급등주 위험", "눌림 재분류", "OVERHEATED_AVOID"
 - **명령**: `sp prompt overheat_risk <ticker> [--screen-file ...]`

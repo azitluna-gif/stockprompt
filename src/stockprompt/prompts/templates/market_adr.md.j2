@@ -1,0 +1,60 @@
+---
+description: "KOSPI/KOSDAQ ADR(등락비율) 산출 — 20거래일 상승·하락 누계로 시장 과열/바닥권 판정"
+triggers:
+  - "ADR 계산"
+  - "ADR 분석"
+  - "등락비율 확인"
+  - "시장 ADR"
+  - "상승 하락 비율"
+needs: [market_adr]
+options:
+  adr-window: { default: 20, type: int, help: "집계 거래일 수 (기본 20)" }
+  adr-market: { default: "ALL", choices: ["ALL", "KOSPI", "KOSDAQ"], help: "대상 시장" }
+---
+# ADR (Advance Decline Ratio) — 시장 등락비율 분석
+
+기준일: {{ adr.as_of }} · 집계 기간: 최근 {{ adr.window }}거래일
+
+---
+
+## 핵심 결과
+
+| 시장 | 상승 누계 | 하락 누계 | **ADR** | 판정 |
+|------|----------:|----------:|--------:|------|
+{% if adr.kospi_adr is not none %}
+| KOSPI  | {{ adr.kospi_advances }} | {{ adr.kospi_declines }} | **{{ adr.kospi_adr }}%** | {{ adr.kospi_judgment }} |
+{% endif %}
+{% if adr.kosdaq_adr is not none %}
+| KOSDAQ | {{ adr.kosdaq_advances }} | {{ adr.kosdaq_declines }} | **{{ adr.kosdaq_adr }}%** | {{ adr.kosdaq_judgment }} |
+{% endif %}
+{% if adr.combined_adr is not none %}
+| **통합** | **{{ adr.kospi_advances + adr.kosdaq_advances }}** | **{{ adr.kospi_declines + adr.kosdaq_declines }}** | **{{ adr.combined_adr }}%** | **{{ adr.combined_judgment }}** |
+{% endif %}
+
+> **ADR 판정 기준**: 120% 이상 = 과열권 / 75%~120% = 중립 / 75% 이하 = 바닥권
+
+---
+
+## 일별 상승/하락 추이 (KOSPI 기준)
+
+| 날짜 | 상승 | 하락 | 일별 비율 |
+|------|-----:|-----:|----------:|
+{% for row in adr.daily_rows %}
+| {{ row.date[:4] }}-{{ row.date[4:6] }}-{{ row.date[6:] }} | {{ row.kospi_adv }} | {{ row.kospi_dec }} | {{ row.kospi_ratio }}% |
+{% endfor %}
+
+---
+
+## 분석 요청
+
+위 ADR 데이터를 바탕으로 다음을 작성해 주세요.
+
+1. **현재 시장 국면 진단** — ADR 수치가 의미하는 매수세/매도세 균형을 설명하고, 과열·바닥·중립 중 어느 국면에 해당하는지 구체적으로 서술하세요.
+
+2. **일별 추이 해석** — 최근 20거래일 동안 상승/하락 종목 수의 흐름을 보고, 매도 압력이 집중된 시기나 반등 징후가 있는 날이 있는지 짚어주세요.
+
+3. **ADR 기반 대응 시사점** — 바닥권이라면 어떤 점에 주목해야 하는지, 과열권이라면 무엇을 경계해야 하는지, 중립이라면 어떤 흐름을 확인해야 하는지 제시하세요.
+
+4. **한계 및 유의사항** — ADR만으로 판단할 때의 한계(지수 왜곡, 대형주 쏠림 등)를 간략히 언급하세요.
+
+매수/매도 추천이 아닌 객관적 시장 분석 표현으로 작성해 주세요.

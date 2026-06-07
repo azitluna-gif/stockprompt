@@ -229,6 +229,119 @@ def build_trend_report(
     }
 
 
+def build_market_adr(
+    ticker: str | None,
+    ctx: dict,
+    *,
+    adr_window: int = 20,
+    adr_market: str = "ALL",
+    **_opts,
+) -> dict[str, Any]:
+    """KOSPI / KOSDAQ 전 종목 20거래일 상승·하락 누계 ADR 산출.
+
+    ADR = (상승 누계 / 하락 누계) × 100
+    과열: 120%+  /  바닥권: 75%-  /  중립: 75~120%
+    """
+    from datetime import datetime, timedelta
+
+    from dotenv import load_dotenv
+
+    from pykrx import stock as krx_stock
+
+    load_dotenv()
+
+    def _trading_dates(n: int) -> list[str]:
+        dates: list[str] = []
+        d = datetime.today()
+        while len(dates) < n:
+            d -= timedelta(days=1)
+            if d.weekday() < 5:
+                dates.append(d.strftime("%Y%m%d"))
+        return list(reversed(dates))
+
+    def _daily_ad(dates: list[str], market: str) -> list[tuple[int, int]]:
+        result = []
+        for dt in dates:
+            try:
+                df = krx_stock.get_market_ohlcv_by_ticker(dt, market=market)
+                change_col = df.columns[6]
+                adv = int((df[change_col] > 0).sum())
+                dec = int((df[change_col] < 0).sum())
+                if adv + dec > 10:
+                    result.append((adv, dec))
+            except Exception:  # noqa: BLE001
+                pass
+        return result
+
+    dates = _trading_dates(adr_window + 2)[-adr_window:]
+    markets = (
+        ["KOSPI", "KOSDAQ"] if adr_market.upper() == "ALL"
+        else [adr_market.upper()]
+    )
+
+    per_market: dict[str, list[tuple[int, int]]] = {}
+    for mkt in markets:
+        per_market[mkt] = _daily_ad(dates, mkt)
+
+    def _adr(pairs: list[tuple[int, int]]) -> float | None:
+        ta = sum(a for a, _ in pairs)
+        td = sum(d for _, d in pairs)
+        return round(ta / td * 100, 2) if td > 0 else None
+
+    def _judge(v: float | None) -> str:
+        if v is None:
+            return "-"
+        if v >= 120:
+            return "과열 (120% 이상)"
+        if v <= 75:
+            return "바닥권 (75% 이하)"
+        return "중립 (75~120%)"
+
+    kospi_pairs = per_market.get("KOSPI", [])
+    kosdaq_pairs = per_market.get("KOSDAQ", [])
+    combined_pairs = [
+        (ka + qa, kd + qd)
+        for (ka, kd), (qa, qd) in zip(kospi_pairs, kosdaq_pairs)
+    ] if kospi_pairs and kosdaq_pairs else kospi_pairs or kosdaq_pairs
+
+    kospi_adr = _adr(kospi_pairs)
+    kosdaq_adr = _adr(kosdaq_pairs)
+    combined_adr = _adr(combined_pairs)
+
+    daily_rows = []
+    for i, (adv, dec) in enumerate(kospi_pairs):
+        row: dict[str, Any] = {
+            "date": dates[i] if i < len(dates) else "-",
+            "kospi_adv": adv,
+            "kospi_dec": dec,
+            "kospi_ratio": round(adv / dec * 100, 1) if dec else None,
+        }
+        if i < len(kosdaq_pairs):
+            qa, qd = kosdaq_pairs[i]
+            row["kosdaq_adv"] = qa
+            row["kosdaq_dec"] = qd
+            row["kosdaq_ratio"] = round(qa / qd * 100, 1) if qd else None
+        daily_rows.append(row)
+
+    return {
+        "adr": {
+            "window": adr_window,
+            "as_of": datetime.today().strftime("%Y-%m-%d"),
+            "kospi_adr": kospi_adr,
+            "kosdaq_adr": kosdaq_adr,
+            "combined_adr": combined_adr,
+            "kospi_advances": sum(a for a, _ in kospi_pairs),
+            "kospi_declines": sum(d for _, d in kospi_pairs),
+            "kosdaq_advances": sum(a for a, _ in kosdaq_pairs),
+            "kosdaq_declines": sum(d for _, d in kosdaq_pairs),
+            "kospi_judgment": _judge(kospi_adr),
+            "kosdaq_judgment": _judge(kosdaq_adr),
+            "combined_judgment": _judge(combined_adr),
+            "daily_rows": daily_rows,
+        }
+    }
+
+
 def build_screening_result(
     ticker: str | None,
     ctx: dict,
@@ -681,12 +794,14 @@ BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
     "filings": build_filings,
     "stable_uptrend_screening": build_stable_uptrend_screening,
     "us_market_pulse": build_us_market_pulse,
+    "market_adr": build_market_adr,
 }
 
 
 # ticker 인자가 필요 없는 빌더 (시장 전체 스캔 등). 나머지는 첫 인자가 ticker.
 BUILDERS_NEEDING_TICKER: set[str] = set(BUILDERS.keys()) - {
-    "screening_result", "stable_uptrend_screening", "us_market_pulse"
+    "screening_result", "stable_uptrend_screening", "us_market_pulse",
+    "market_adr",
 }
 
 
