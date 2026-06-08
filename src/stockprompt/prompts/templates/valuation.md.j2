@@ -9,9 +9,11 @@ triggers:
   - "<종목명/티커> 시나리오 분석"
   - "<종목명/티커> 목표주가"
   - "<종목명/티커> 비싼가 싼가"
-needs: [ticker_meta, snapshot, ratios, growth, multiples_band, dcf, filings]
+needs: [ticker_meta, snapshot, ratios, growth, multiples_band, dcf, filings, news]
 options:
   fs-div: { default: CFS, choices: [CFS, OFS], help: "재무제표 구분 (연결/별도)" }
+  news-days: { default: 30, type: int, help: "뉴스 조회 기간 (일)" }
+  news-limit: { default: 12, type: int, help: "뉴스 최대 건수" }
   year: { type: int, help: "기준 사업연도 (default: 가장 최근)" }
   wacc: { default: 0.09, type: float, help: "WACC" }
   g: { default: 0.02, type: float, help: "영구성장률 (terminal growth)" }
@@ -109,6 +111,22 @@ options:
 {% endfor %}
 {% if filings_rows|length > 25 %}
 > ... ({{ filings_rows|length - 25 }}건 더 — 본문 분석 시 timeline 전체 흐름 참고){% endif %}
+
+# 5.5 최근 뉴스 ({{ news_period.days }}일, 네이버)
+
+{% if news_error %}
+> ⚠️ 뉴스 수집 실패: {{ news_error }}
+{% elif news_items %}
+| 일자 | 출처 (⭐주요) | 제목 |
+|---|---|---|
+{% for n in news_items -%}
+| {{ n.published }} | {{ n.source }}{% if n.tier == 'major' %} ⭐{% endif %} | {{ n.title }} |
+{% endfor %}
+
+> 시나리오 가정(성장률·마진·멀티플)을 세울 때 위 뉴스의 **수요·수주·경쟁·정책 신호**를 근거로 인용하세요. 공시(사실)와 뉴스(시장 해석)가 엇갈리면 그 괴리를 시나리오에 반영.
+{% else %}
+(최근 {{ news_period.days }}일 관련 뉴스 없음)
+{% endif %}
 
 # 6. DCF 결과 (참고용)
 

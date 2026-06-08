@@ -654,6 +654,139 @@ def build_filings(
     }
 
 
+# ---------- news ----------
+
+def build_news(
+    ticker: str, ctx: dict, *,
+    news_days: int = 30,
+    news_limit: int = 15,
+    news_sort: str = "date",
+    **_opts,
+) -> dict[str, Any]:
+    """네이버 검색 API로 종목 최근 뉴스 라이브 페치.
+
+    종목명(ctx.name 우선, 없으면 KRX 조회)으로 검색하고 제목/요약에
+    종목명이 포함된 기사만 남긴다. NAVER_CLIENT_ID/SECRET 필요.
+    키 미설정·API 오류 시 빈 리스트 + news_error 로 graceful fallback.
+    """
+    from stockprompt.services import news as news_mod
+
+    name = ctx.get("name")
+    if not name:
+        try:
+            name = krx_mod.ticker_name(ticker)
+        except Exception:  # noqa: BLE001
+            name = ticker
+
+    try:
+        result = news_mod.recent_for(
+            name, days=news_days, limit=news_limit, sort=news_sort,
+        )
+    except Exception as e:  # noqa: BLE001
+        return {
+            "news_items": [],
+            "news_period": {"days": news_days, "query": name},
+            "news_error": f"{type(e).__name__}: {str(e)[:120]}",
+        }
+
+    return {
+        "news_items": result["items"],
+        "news_period": {"days": news_days, "query": name},
+        "news_error": None,
+    }
+
+
+def build_price_move(
+    ticker: str, ctx: dict,
+    **_opts,
+) -> dict[str, Any]:
+    """최근 가격 변동 요약 — 1d/5d/20d 수익률 + 거래량 배수 + 20일 고저.
+
+    prices 캐시(registry auto-fetch) 사용. 급등/급락 사유 진단용.
+    """
+    from stockprompt.storage import cache as _cache
+
+    df = _cache.load("prices", ticker)
+    if df is None or df.empty:
+        return {"price_move": None}
+    df = df.sort_index()
+    closes = df["close"]
+    last = float(closes.iloc[-1])
+
+    def _ret(n: int) -> float | None:
+        if len(closes) <= n:
+            return None
+        prev = float(closes.iloc[-1 - n])
+        return round((last / prev - 1) * 100, 2) if prev else None
+
+    vol = df["volume"]
+    avg20 = float(vol.iloc[-21:-1].mean()) if len(vol) > 21 else float(vol.mean())
+    last_vol = float(vol.iloc[-1])
+    win = closes.iloc[-20:] if len(closes) >= 20 else closes
+
+    return {
+        "price_move": {
+            "as_of": df.index[-1].strftime("%Y-%m-%d"),
+            "close": int(last),
+            "ret_1d": round(float(df["change"].iloc[-1]), 2),
+            "ret_5d": _ret(5),
+            "ret_20d": _ret(20),
+            "vol": int(last_vol),
+            "vol_vs_avg20": round(last_vol / avg20, 2) if avg20 else None,
+            "hi_20d": int(win.max()),
+            "lo_20d": int(win.min()),
+        }
+    }
+
+
+# 테마 스캐너 기본 검색어 — 한국 증권가가 데일리 무버/테마에 쓰는 표현
+_THEME_SCAN_QUERIES = ["특징주", "급등주", "테마주", "수혜주", "신고가", "수주 계약"]
+
+
+def build_news_market(
+    ticker: str | None, ctx: dict, *,
+    theme_keywords: str | None = None,
+    news_days: int = 3,
+    per_query: int = 15,
+    **_opts,
+) -> dict[str, Any]:
+    """시장 전체 뉴스 다중검색 — 테마/섹터 발굴용 (ticker 불필요).
+
+    여러 검색어로 최근 뉴스를 모아 버킷별로 반환. 종목 간 중복 기사 제거.
+    theme_keywords(쉼표구분) 주면 그 키워드로, 없으면 기본 무버/테마 검색어.
+    """
+    from stockprompt.services import news as news_mod
+
+    if theme_keywords:
+        queries = [q.strip() for q in theme_keywords.split(",") if q.strip()]
+    else:
+        queries = _THEME_SCAN_QUERIES
+
+    buckets: list[dict] = []
+    seen: set[str] = set()
+    errors: list[str] = []
+    for q in queries:
+        try:
+            res = news_mod.search_query(q, limit=per_query, sort="date")
+        except Exception as e:  # noqa: BLE001
+            errors.append(f"{q}: {type(e).__name__}")
+            continue
+        items = []
+        for it in res["items"]:
+            key = it["title"][:40]
+            if key in seen:
+                continue
+            seen.add(key)
+            items.append(it)
+        buckets.append({"query": q, "articles": items})
+
+    return {
+        "news_market_buckets": buckets,
+        "news_market_period": {"days": news_days, "queries": queries},
+        "news_market_errors": errors or None,
+    }
+
+
 # ---------- 안정 상승 스크리닝 (두 달 연속 + 가속 + 표준편차 컷) ----------
 
 def _month_range(months_back: int) -> list[tuple[str, str, str]]:
@@ -1355,6 +1488,9 @@ BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
     "trend_report": build_trend_report,
     "screening_result": build_screening_result,
     "filings": build_filings,
+    "news": build_news,
+    "price_move": build_price_move,
+    "news_market": build_news_market,
     "stable_uptrend_screening": build_stable_uptrend_screening,
     "us_market_pulse": build_us_market_pulse,
     "market_adr": build_market_adr,
@@ -1369,7 +1505,7 @@ BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
 BUILDERS_NEEDING_TICKER: set[str] = set(BUILDERS.keys()) - {
     "screening_result", "stable_uptrend_screening",
     "us_market_pulse", "market_adr", "market_indices",
-    "kr_overnight_signals", "foreign_flow_top",
+    "kr_overnight_signals", "foreign_flow_top", "news_market",
 }
 
 

@@ -107,9 +107,9 @@ cd stockprompt
 
 ---
 
-## 7️⃣ API 키 발급 (둘 다 무료, 둘 다 필수)
+## 7️⃣ API 키 발급 (셋 다 무료, 모두 필수)
 
-stockprompt가 데이터 가져오려면 두 곳 계정·키가 필요해요. 둘 다 무료, 가입 5분.
+stockprompt가 데이터 가져오려면 세 곳 계정·키가 필요해요. 모두 무료, 가입 5~10분.
 
 ### a) DART OpenAPI 키 (재무·공시 데이터)
 
@@ -123,7 +123,17 @@ stockprompt가 데이터 가져오려면 두 곳 계정·키가 필요해요. �
 2. **로그인할 때 쓰는 ID/비밀번호 그대로 기억** (KRX 사이트에서 한 번 직접 로그인 테스트해보면 확실)
 3. ID는 보통 이메일이 아니라 가입 시 정한 영문 사용자명
 
-### c) `.env` 파일에 다 입력
+### c) 네이버 검색 API 키 (뉴스 데이터 — 종목 뉴스·테마 발굴)
+
+1. https://developers.naver.com/apps/#/register 접속 → **네이버 계정으로 로그인**
+2. **애플리케이션 등록**:
+   - 애플리케이션 이름: 아무거나 (예: `stockprompt`)
+   - 사용 API: **검색** 선택
+   - 환경 추가 → **WEB 설정** → 서비스 URL은 `http://localhost` 입력 (아무거나 OK)
+3. 등록하면 나오는 **Client ID** 와 **Client Secret** 복사
+4. 할당량은 키당 약 25,000회/일 — 각자 자기 키를 발급하세요 (DART·KRX와 동일)
+
+### d) `.env` 파일에 다 입력
 
 PowerShell에서:
 
@@ -131,12 +141,14 @@ PowerShell에서:
 notepad .env
 ```
 
-메모장에서 다음 세 줄에 각각 값 채우기:
+메모장에서 다음 다섯 줄에 각각 값 채우기:
 
 ```
 DART_API_KEY=<위에서 발급받은 DART 키>
 KRX_ID=<KRX 사용자 ID>
 KRX_PW=<KRX 비밀번호>
+NAVER_CLIENT_ID=<네이버 Client ID>
+NAVER_CLIENT_SECRET=<네이버 Client Secret>
 ```
 
 `Ctrl + S` → 메모장 닫기.

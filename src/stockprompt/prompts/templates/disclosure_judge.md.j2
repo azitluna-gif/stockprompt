@@ -8,9 +8,11 @@ triggers:
   - "<종목명/티커> 공시 점수"
   - "<종목명/티커> 공시 평가"
   - "<종목명/티커> 최근 공시 분석"
-needs: [ticker_meta, snapshot, filings]
+needs: [ticker_meta, snapshot, filings, news]
 options:
   filings-months: { default: 6, type: int, help: "공시 조회 기간 (개월)" }
+  news-days: { default: 30, type: int, help: "뉴스 조회 기간 (일)" }
+  news-limit: { default: 15, type: int, help: "뉴스 최대 건수" }
 ---
 # {{ name }} ({{ ticker }}) 공시 호재·악재 판정
 
@@ -41,9 +43,23 @@ options:
 {% if filings_rows|length > 30 %}
 > ... ({{ filings_rows|length - 30 }}건 더 — 본문 분석 시 timeline 전체 흐름 참고){% endif %}
 
+## 2.5 최근 뉴스 ({{ news_period.days }}일)
+
+{% if news_error %}
+> ⚠️ 뉴스 수집 실패: {{ news_error }} (NAVER_CLIENT_ID/SECRET 확인)
+{% elif news_items %}
+| 일자 | 출처 (⭐주요) | 제목 |
+|---|---|---|
+{% for n in news_items -%}
+| {{ n.published }} | {{ n.source }}{% if n.tier == 'major' %} ⭐{% endif %} | {{ n.title }} |
+{% endfor %}
+{% else %}
+(최근 {{ news_period.days }}일 관련 뉴스 없음)
+{% endif %}
+
 ## 3. 분석 요청
 
-위 공시 목록을 바탕으로 다음을 작성해주세요. **공시 본문이 모호하면 WebSearch로 보강** (예: `{{ name }} {{ ticker }} <공시 키워드> 보도`).
+위 **공시 + 뉴스**를 교차해 다음을 작성해주세요. 공시는 사실(fact), 뉴스는 시장 해석·맥락으로 활용하고, 둘이 엇갈리면(예: 호재 공시인데 뉴스 톤은 부정적) 그 괴리를 짚어주세요. **본문이 모호하면 WebSearch로 보강** (예: `{{ name }} {{ ticker }} <키워드> 보도`).
 
 ### A. 핵심 공시 판정표
 

@@ -24,6 +24,8 @@ class Settings:
     db_path: Path
     cache_dir: Path
     dart_api_key: str | None
+    naver_client_id: str | None
+    naver_client_secret: str | None
 
     @property
     def prices_cache_dir(self) -> Path:
@@ -55,6 +57,8 @@ def load_settings() -> Settings:
         db_path=data_dir / "stockprompt.db",
         cache_dir=data_dir / "cache",
         dart_api_key=os.getenv("DART_API_KEY") or None,
+        naver_client_id=os.getenv("NAVER_CLIENT_ID") or None,
+        naver_client_secret=os.getenv("NAVER_CLIENT_SECRET") or None,
     )
     s.ensure_dirs()
     return s

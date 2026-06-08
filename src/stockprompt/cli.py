@@ -131,6 +131,56 @@ def fetch_all(ticker: str, years_back: int) -> None:
         console.print(f"[green]✓[/green] {k}: {v}")
 
 
+# ---------- news ----------
+
+def _print_news_table(title: str, items: list[dict]) -> None:
+    if not items:
+        console.print("[yellow]뉴스 결과 없음[/yellow]")
+        return
+    table = Table(title=title, show_lines=False)
+    table.add_column("일자", style="cyan", no_wrap=True)
+    table.add_column("출처", style="dim", no_wrap=True)
+    table.add_column("제목")
+    for it in items:
+        table.add_row(it.get("published", "-"), it.get("source", "-"), it.get("title", ""))
+    console.print(table)
+
+
+@cli.group()
+def news() -> None:
+    """네이버 검색 API 기반 뉴스 조회."""
+
+
+@news.command("ticker")
+@click.argument("ticker")
+@click.option("--days", default=30, type=int, show_default=True, help="조회 기간 (일)")
+@click.option("--limit", default=15, type=int, show_default=True)
+@click.option("--sort", default="date", type=click.Choice(["date", "sim"]), show_default=True)
+def news_ticker(ticker: str, days: int, limit: int, sort: str) -> None:
+    """종목 최근 뉴스 (종목명으로 검색 + 관련도 필터)."""
+    from stockprompt.adapters import krx as krx_mod
+    from stockprompt.services import news as news_mod
+
+    try:
+        name = krx_mod.ticker_name(ticker)
+    except Exception:  # noqa: BLE001
+        name = ticker
+    res = news_mod.recent_for(name, days=days, limit=limit, sort=sort)
+    _print_news_table(f"{name} ({ticker}) 최근 {days}일 뉴스 · {res['count']}건", res["items"])
+
+
+@news.command("search")
+@click.argument("query")
+@click.option("--limit", default=20, type=int, show_default=True)
+@click.option("--sort", default="date", type=click.Choice(["date", "sim"]), show_default=True)
+def news_search(query: str, limit: int, sort: str) -> None:
+    """자유 검색어 뉴스 (테마·섹터 발굴 등)."""
+    from stockprompt.services import news as news_mod
+
+    res = news_mod.search_query(query, limit=limit, sort=sort)
+    _print_news_table(f"'{query}' 뉴스 · {res['count']}건", res["items"])
+
+
 # ---------- info ----------
 
 @cli.command("info")
