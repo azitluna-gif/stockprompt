@@ -749,22 +749,42 @@ def prompt() -> None:
 
 
 @prompt.command("list")
-def prompt_list() -> None:
-    """등록된 프롬프트 목록과 설명."""
+@click.option("--names", is_flag=True, help="CLI 명령 이름도 함께 표시 (sp prompt <name>)")
+def prompt_list(names: bool) -> None:
+    """사용 가능한 분석 목록 — 한글 설명 + 자연어 예시."""
+    import re as _re
+
     from stockprompt.prompts import registry
 
     specs = registry.listing()
     if not specs:
-        console.print("[yellow]등록된 프롬프트가 없습니다.[/yellow] "
+        console.print("[yellow]등록된 분석이 없습니다.[/yellow] "
                       "`prompts/templates/<name>.md.j2` 파일에 frontmatter를 추가하세요.")
         return
-    t = Table(title=f"등록된 프롬프트 ({len(specs)})")
-    t.add_column("name")
-    t.add_column("description")
-    t.add_column("needs")
+
+    def _example(trigger: str) -> str:
+        # "<종목명/티커>" 같은 placeholder를 구체 예시로 치환해 자연어처럼
+        return _re.sub(r"<[^>]*>", "삼성전자", trigger).strip()
+
+    specs = sorted(specs, key=lambda s: s.description or s.name)
+    console.print(
+        f"\n[bold]📋 사용 가능한 분석 ({len(specs)}개)[/bold] "
+        "— 아래처럼 [bold]자연어로 말하면[/bold] 됩니다\n"
+    )
     for s in specs:
-        t.add_row(s.name, s.description or "-", ", ".join(s.needs) or "-")
-    console.print(t)
+        console.print(f"[bold cyan]▸ {s.description or '(설명 없음)'}[/bold cyan]")
+        seen: list[str] = []
+        for t in s.triggers:
+            ex = _example(t)
+            if ex not in seen:
+                seen.append(ex)
+            if len(seen) >= 3:
+                break
+        if seen:
+            console.print("   " + "   ·   ".join(f'[green]"{e}"[/green]' for e in seen))
+        if names:
+            console.print(f"   [dim]명령: sp prompt {s.name}[/dim]")
+        console.print()
 
 
 # 등록은 한 번만. lru_cache로 멱등성 보장.
