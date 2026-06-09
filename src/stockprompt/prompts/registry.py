@@ -47,6 +47,7 @@ _BUILDER_DATA_NEEDS: dict[str, set[str]] = {
     "news":           set(),  # 네이버 검색 API live, 캐시 불필요
     "price_move":     {"prices"},  # 최근 수익률 계산 — prices 캐시 필요
     "news_market":    set(),  # 네이버 검색 API live, 캐시 불필요
+    "global_macro_news": set(),  # yfinance live, 캐시 불필요
     "stable_uptrend_screening": set(),  # KRX live, 캐시 불필요
     "us_market_pulse": set(),  # yfinance live, 캐시 불필요
     "kr_overnight_signals": set(),  # yfinance live (^KS200, EWY, USD/KRW)

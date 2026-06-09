@@ -661,13 +661,15 @@ def build_news(
     news_days: int = 30,
     news_limit: int = 15,
     news_sort: str = "date",
+    news_global: bool = True,
+    news_global_limit: int = 6,
     **_opts,
 ) -> dict[str, Any]:
-    """네이버 검색 API로 종목 최근 뉴스 라이브 페치.
+    """국내(네이버) + 해외(yfinance) 종목 뉴스를 함께 라이브 페치.
 
-    종목명(ctx.name 우선, 없으면 KRX 조회)으로 검색하고 제목/요약에
-    종목명이 포함된 기사만 남긴다. NAVER_CLIENT_ID/SECRET 필요.
-    키 미설정·API 오류 시 빈 리스트 + news_error 로 graceful fallback.
+    - 국내: 종목명(ctx.name 우선)으로 네이버 검색 + 관련도 필터. NAVER 키 필요.
+    - 해외: yfinance 심볼(005930.KS/.KQ)로 글로벌·peer 영어 뉴스 → 크로스체크용.
+    각 소스는 독립적으로 graceful fallback (한쪽 실패해도 다른쪽은 표시).
     """
     from stockprompt.services import news as news_mod
 
@@ -678,21 +680,53 @@ def build_news(
         except Exception:  # noqa: BLE001
             name = ticker
 
+    # 국내 (네이버)
     try:
-        result = news_mod.recent_for(
-            name, days=news_days, limit=news_limit, sort=news_sort,
-        )
+        kr = news_mod.recent_for(name, days=news_days, limit=news_limit, sort=news_sort)
+        kr_items, kr_error = kr["items"], None
     except Exception as e:  # noqa: BLE001
-        return {
-            "news_items": [],
-            "news_period": {"days": news_days, "query": name},
-            "news_error": f"{type(e).__name__}: {str(e)[:120]}",
-        }
+        kr_items, kr_error = [], f"{type(e).__name__}: {str(e)[:120]}"
+
+    # 해외 (yfinance) — 크로스체크
+    global_items: list[dict] = []
+    global_error = None
+    global_symbol = None
+    if news_global:
+        from stockprompt.adapters import yahoo_news
+        global_symbol = yahoo_news.kr_symbol(ticker, ctx.get("market"))
+        g = news_mod.global_for_ticker(global_symbol, limit=news_global_limit)
+        global_items, global_error = g["items"], g["error"]
 
     return {
-        "news_items": result["items"],
+        "news_items": kr_items,
         "news_period": {"days": news_days, "query": name},
-        "news_error": None,
+        "news_error": kr_error,
+        "global_news_items": global_items,
+        "global_news_error": global_error,
+        "global_news_symbol": global_symbol,
+    }
+
+
+def build_global_macro_news(
+    ticker: str | None, ctx: dict, *,
+    macro_symbols: str | None = None,
+    macro_limit: int = 30,
+    **_opts,
+) -> dict[str, Any]:
+    """해외 매크로 뉴스 스캔 — 지수·반도체·금리·유가 다중 심볼 (ticker 불필요).
+
+    macro_symbols(쉼표구분) 주면 그 심볼로, 없으면 기본 매크로 심볼 세트.
+    """
+    from stockprompt.services import news as news_mod
+
+    syms = None
+    if macro_symbols:
+        syms = [s.strip() for s in macro_symbols.split(",") if s.strip()]
+    res = news_mod.global_macro(syms, limit=macro_limit)
+    return {
+        "macro_news_items": res["items"],
+        "macro_news_symbols": res["symbols"],
+        "macro_news_errors": res["errors"],
     }
 
 
@@ -1491,6 +1525,7 @@ BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
     "news": build_news,
     "price_move": build_price_move,
     "news_market": build_news_market,
+    "global_macro_news": build_global_macro_news,
     "stable_uptrend_screening": build_stable_uptrend_screening,
     "us_market_pulse": build_us_market_pulse,
     "market_adr": build_market_adr,
@@ -1506,6 +1541,7 @@ BUILDERS_NEEDING_TICKER: set[str] = set(BUILDERS.keys()) - {
     "screening_result", "stable_uptrend_screening",
     "us_market_pulse", "market_adr", "market_indices",
     "kr_overnight_signals", "foreign_flow_top", "news_market",
+    "global_macro_news",
 }
 
 

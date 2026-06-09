@@ -32,7 +32,24 @@ options:
 (최근 {{ news_period.days }}일 관련 뉴스 없음 — 판정 보류)
 {% endif %}
 
+## 1.5 🌐 해외 뉴스 (크로스체크{% if global_news_symbol %} · {{ global_news_symbol }}{% endif %})
+
+{% if global_news_error %}
+> ⚠️ 해외 뉴스 수집 실패: {{ global_news_error }}
+{% elif global_news_items %}
+| 일자 | 출처 | 제목 |
+|---|---|---|
+{% for n in global_news_items -%}
+| {{ n.published }} | {{ n.source }} | {{ n.title }} |
+{% endfor %}
+{% else %}
+(관련 해외 뉴스 없음)
+{% endif %}
+
 ## 2. 분석 요청
+
+> 🌐 **국내·해외 교차**: 국내 뉴스(시장 해석)와 해외 뉴스(글로벌·peer 시각)가 **일치하면 신뢰도↑, 엇갈리면** 그 괴리를 짚으세요. 해외에서 먼저 부각된 이슈(반도체 업황·고객사 동향)가 국내에 아직 덜 반영됐는지도 확인.
+
 
 위 뉴스를 바탕으로 작성하세요. **뉴스는 시장의 해석·기대를 담은 신호**입니다. 단순 시황(코스피 급락 등 전체 시장 뉴스)과 **종목 고유 이슈**(수주·신제품·실적·경쟁·규제)를 구분하세요. 사실 확인이 필요하면 WebSearch로 보강.
 

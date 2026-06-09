@@ -32,6 +32,16 @@ def _parse_pubdate(raw: str) -> datetime | None:
         return None
 
 
+def _parse_iso(raw: str) -> datetime | None:
+    # 예 (yfinance): '2026-06-08T22:47:39Z'
+    if not raw:
+        return None
+    try:
+        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except (ValueError, TypeError):
+        return None
+
+
 def _domain(url: str) -> str:
     m = re.match(r"https?://(?:www\.)?([^/]+)", url or "")
     return m.group(1) if m else ""
@@ -160,3 +170,77 @@ def search_query(
     raw = naver_news.search(query, display=min(limit * 2, 100), sort=sort)
     items = _strip_internal(_filter_quality(_dedupe(normalize(raw)))[:limit])
     return {"query": query, "items": items, "count": len(items)}
+
+
+# ===== 해외/글로벌 뉴스 (yfinance) =====
+
+def _normalize_yahoo(items: list[dict]) -> list[dict]:
+    """yfinance news(content 중첩 구조) → 공통 dict 포맷."""
+    out: list[dict] = []
+    for it in items:
+        c = it.get("content") or it
+        if c.get("contentType") not in (None, "STORY"):
+            continue  # VIDEO·AD 등 제외
+        url = (
+            (c.get("canonicalUrl") or {}).get("url")
+            or (c.get("clickThroughUrl") or {}).get("url")
+            or ""
+        )
+        dt = _parse_iso(c.get("pubDate", ""))
+        title = _clean(c.get("title", ""))
+        if not title:
+            continue
+        out.append(
+            {
+                "title": title,
+                "summary": _clean(c.get("summary") or c.get("description") or ""),
+                "link": url,
+                "source": (c.get("provider") or {}).get("displayName", "") or _domain(url),
+                "published": dt.date().isoformat() if dt else "",
+                "_dt": dt,
+            }
+        )
+    return out
+
+
+def global_for_ticker(symbol: str, *, limit: int = 8) -> dict[str, Any]:
+    """해외 시각 — yfinance 심볼(005930.KS 등) 관련 글로벌 뉴스."""
+    from stockprompt.adapters import yahoo_news
+
+    try:
+        raw = yahoo_news.ticker_news(symbol)
+    except Exception as e:  # noqa: BLE001
+        return {"symbol": symbol, "items": [], "error": f"{type(e).__name__}: {str(e)[:100]}"}
+    items = _strip_internal(_dedupe(_normalize_yahoo(raw))[:limit])
+    return {"symbol": symbol, "items": items, "error": None}
+
+
+def global_macro(
+    symbols: list[str] | tuple[str, ...] | None = None,
+    *,
+    limit: int = 30,
+) -> dict[str, Any]:
+    """해외 매크로 스캔 — 지수·반도체·금리·유가 등 다중 심볼 뉴스 집계."""
+    from stockprompt.adapters import yahoo_news
+
+    syms = tuple(symbols) if symbols else yahoo_news.MACRO_SYMBOLS
+    seen: set[str] = set()
+    items: list[dict] = []
+    errors: list[str] = []
+    for s in syms:
+        try:
+            raw = yahoo_news.ticker_news(s)
+        except Exception as e:  # noqa: BLE001
+            errors.append(f"{s}: {type(e).__name__}")
+            continue
+        for it in _normalize_yahoo(raw):
+            key = it["title"][:40]
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            items.append(it)
+    items.sort(
+        key=lambda x: x["_dt"] or datetime.min.replace(tzinfo=UTC), reverse=True
+    )
+    items = _strip_internal(items[:limit])
+    return {"symbols": list(syms), "items": items, "count": len(items), "errors": errors or None}

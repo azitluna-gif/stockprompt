@@ -128,6 +128,22 @@ options:
 (최근 {{ news_period.days }}일 관련 뉴스 없음)
 {% endif %}
 
+# 5.6 🌐 해외 뉴스 (크로스체크{% if global_news_symbol %} · {{ global_news_symbol }}{% endif %})
+
+{% if global_news_error %}
+> ⚠️ 해외 뉴스 수집 실패: {{ global_news_error }}
+{% elif global_news_items %}
+| 일자 | 출처 | 제목 |
+|---|---|---|
+{% for n in global_news_items -%}
+| {{ n.published }} | {{ n.source }} | {{ n.title }} |
+{% endfor %}
+
+> 글로벌 peer·업황(메모리 가격, AI 수요, 환율) 뉴스를 시나리오 가정에 반영. 해외 컨센서스와 국내 시각 차이가 있으면 명시.
+{% else %}
+(관련 해외 뉴스 없음)
+{% endif %}
+
 # 6. DCF 결과 (참고용)
 
 > ⚠️ 본 DCF는 단순 2-stage 모델이며 다음 근사를 사용함:

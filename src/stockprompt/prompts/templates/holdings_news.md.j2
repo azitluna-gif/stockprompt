@@ -30,6 +30,20 @@ options:
 (최근 {{ news_period.days }}일 관련 뉴스 없음 — 조용한 한 주)
 {% endif %}
 
+## 1.5 🌐 해외 뉴스 (크로스체크{% if global_news_symbol %} · {{ global_news_symbol }}{% endif %})
+
+{% if global_news_error %}
+> ⚠️ 해외 뉴스 수집 실패: {{ global_news_error }}
+{% elif global_news_items %}
+| 일자 | 출처 | 제목 |
+|---|---|---|
+{% for n in global_news_items -%}
+| {{ n.published }} | {{ n.source }} | {{ n.title }} |
+{% endfor %}
+{% else %}
+(관련 해외 뉴스 없음)
+{% endif %}
+
 ## 2. 분석 요청
 
 **보유자 관점**의 빠른 브리핑을 작성하세요. 목적은 "내 보유 종목에 신경 쓸 일이 생겼나?" 확인입니다.

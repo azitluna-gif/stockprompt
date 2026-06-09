@@ -47,6 +47,22 @@ options:
 (최근 {{ news_period.days }}일 관련 뉴스 없음)
 {% endif %}
 
+## 2.5 🌐 해외 뉴스 (크로스체크{% if global_news_symbol %} · {{ global_news_symbol }}{% endif %})
+
+{% if global_news_error %}
+> ⚠️ 해외 뉴스 수집 실패: {{ global_news_error }}
+{% elif global_news_items %}
+| 일자 | 출처 | 제목 |
+|---|---|---|
+{% for n in global_news_items -%}
+| {{ n.published }} | {{ n.source }} | {{ n.title }} |
+{% endfor %}
+{% else %}
+(관련 해외 뉴스 없음)
+{% endif %}
+
+> 💡 해외 지수·반도체(나스닥·SOX) 급변이 이 종목 등락의 진짜 드라이버일 수 있음 — 위 해외 뉴스도 사유 후보로 고려.
+
 ## 3. 분석 요청
 
 위 **가격 변동 + 뉴스**를 결합해 "왜 움직였나"를 진단하세요.
