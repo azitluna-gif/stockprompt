@@ -254,6 +254,8 @@ def diag(ticker: str | None, skip_network: bool) -> None:
     dart_key = env_vals.get("DART_API_KEY") or os.environ.get("DART_API_KEY") or ""
     krx_id = env_vals.get("KRX_ID") or os.environ.get("KRX_ID") or ""
     krx_pw = env_vals.get("KRX_PW") or os.environ.get("KRX_PW") or ""
+    naver_id = env_vals.get("NAVER_CLIENT_ID") or os.environ.get("NAVER_CLIENT_ID") or ""
+    naver_secret = env_vals.get("NAVER_CLIENT_SECRET") or os.environ.get("NAVER_CLIENT_SECRET") or ""
     sys_table.add_row(
         ".env 파일",
         "[green]✓[/green]" if env_path.exists() else "[red]✗[/red]",
@@ -270,6 +272,12 @@ def diag(ticker: str | None, skip_network: bool) -> None:
     else:
         sys_table.add_row("KRX 로그인", "[yellow]! 선택[/yellow]",
                           "단일 종목만 쓰면 무시 가능. 스크리닝은 필요.")
+    if naver_id and naver_secret:
+        sys_table.add_row("NAVER 뉴스 키", "[green]✓[/green]",
+                          f"ID={naver_id[:6]}... / Secret {len(naver_secret)}자")
+    else:
+        sys_table.add_row("NAVER 뉴스 키", "[yellow]! 선택[/yellow]",
+                          "뉴스 분석 쓰려면 필요 — https://developers.naver.com/apps/#/register")
 
     # DB 연결
     try:
@@ -324,6 +332,20 @@ def diag(ticker: str | None, skip_network: bool) -> None:
             sys_table.add_row("KRX OHLCV (비로그인)", "[red]✗[/red]",
                               f"{type(e).__name__}: {str(e)[:80]}")
             overall_ok = False
+
+        # NAVER 뉴스 API 연결 시도
+        if naver_id and naver_secret:
+            try:
+                from stockprompt.adapters import naver_news as naver_mod
+                items = naver_mod.search("삼성전자", display=1)
+                sys_table.add_row("NAVER 뉴스 API 연결", "[green]✓[/green]",
+                                  f"'삼성전자' 검색 → {len(items)}건 응답")
+            except Exception as e:  # noqa: BLE001
+                sys_table.add_row("NAVER 뉴스 API 연결", "[red]✗[/red]",
+                                  f"{type(e).__name__}: {str(e)[:80]}")
+                overall_ok = False
+        else:
+            sys_table.add_row("NAVER 뉴스 API 연결", "[dim]skip[/dim]", "key 없음")
 
     console.print(sys_table)
 

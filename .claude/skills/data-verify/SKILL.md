@@ -1,6 +1,6 @@
 ---
 name: data-verify
-description: stockprompt가 DART/KRX 에서 데이터를 제대로 가져오는지·캐시 무결성·환경 설정을 진단한다. ticker를 주면 그 종목의 데이터 완성도까지 검사. 트리거 예: "데이터 검증", "<티커> 데이터 확인", "데이터 헬스체크", "stockprompt 정상 동작?", "DART 연결 확인", "KRX 연결 확인".
+description: stockprompt가 DART/KRX/네이버 에서 데이터를 제대로 가져오는지·캐시 무결성·환경 설정을 진단한다. ticker를 주면 그 종목의 데이터 완성도까지 검사. 트리거 예: "데이터 검증", "<티커> 데이터 확인", "데이터 헬스체크", "stockprompt 정상 동작?", "DART 연결 확인", "KRX 연결 확인", "네이버 API 연동 확인", "네이버 뉴스 연결 확인".
 ---
 
 # 데이터 무결성·연결 진단 워크플로
@@ -22,10 +22,12 @@ sp diag
 이 명령은 다음을 자동 점검:
 - `.env` 파일 존재 + `DART_API_KEY` 설정 여부
 - `KRX_ID/PW` 설정 여부 (선택)
+- `NAVER_CLIENT_ID/SECRET` 설정 여부 (선택, 뉴스 분석용)
 - SQLite DB 연결 + tickers·financials row count
 - Parquet 캐시 디렉토리 + 종목 수
 - **DART API 연결** (005930 corp_code 조회로 실연결 검증)
 - **KRX OHLCV 비로그인 호출** (005930 최근 10일)
+- **NAVER 뉴스 API 연결** ('삼성전자' 1건 검색으로 실연결 검증)
 
 ### B) 특정 종목 데이터 완성도
 
