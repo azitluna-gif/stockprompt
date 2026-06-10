@@ -217,7 +217,7 @@ SKILL.md는 한국어 마크다운이라 그대로 해석 가능합니다.
 ### 🩺 data-verify
 - **자연어 트리거**: "데이터 검증", "<티커> 데이터 확인", "데이터 헬스체크", "stockprompt 정상 동작?"
 - **SKILL.md 경로**: `.claude\skills\data-verify\SKILL.md`
-- **요약**: stockprompt가 DART/KRX 에서 데이터를 제대로 가져오는지·캐시 무결성·환경 설정을 진단한다. ticker를 주면 그 종목의 데이터 완성도까지 검사
+- **요약**: stockprompt가 DART/KRX/네이버 에서 데이터를 제대로 가져오는지·캐시 무결성·환경 설정을 진단한다. ticker를 주면 그 종목의 데이터 완성도까지 검사
 
 
 ### 💎 future-value-valuation
@@ -230,6 +230,12 @@ SKILL.md는 한국어 마크다운이라 그대로 해석 가능합니다.
 - **자연어 트리거**: "노션에 저장", "분석 노션 아카이브", "이거 노션에 백업", "Notion save"
 - **SKILL.md 경로**: `.claude\skills\notion-archive\SKILL.md`
 - **요약**: stockprompt로 만든 종목 분석 결과(또는 reports/ 폴더의 마크다운 파일)를 사용자의 노션 워크스페이스에 페이지로 저장한다. Claude Code의 Notion MCP를 통해 동작하므로 친구별로 자기 노션 토큰을 사용한다 (저장소엔 토큰 commit 안 함)
+
+
+### 🧩 obsidian-export
+- **자연어 트리거**: "옵시디언으로 해줘", "옵시디언 형식으로", "프론트매터 추가해줘", "야믈 넣어줘"
+- **SKILL.md 경로**: `.claude\skills\obsidian-export\SKILL.md`
+- **요약**: 직전 분석 결과에 옵시디언 YAML 프론트매터를 추가해 내보낸다
 
 
 ### 🆕 prompt-create
