@@ -122,6 +122,58 @@ def fetch_shares(ticker: str, year: int, reprt: str) -> None:
     console.print(f"[green]✓[/green] {ticker} {year} {reprt} shares rows: {n}")
 
 
+@fetch.command("nps")
+@click.option("--since", required=True, help="조회 시작일 YYYYMMDD (예: 20260401)")
+@click.option("--until", default=None, help="조회 종료일 YYYYMMDD (기본: 제한 없음)")
+@click.option("--reporter", default="국민연금공단", show_default=True, help="필터할 보고자명")
+@click.option("--save", default=None, type=click.Path(path_type=_Path), help="저장 경로 (기본: data/nps_holdings_<since>.csv)")
+def fetch_nps(since: str, until: str | None, reporter: str, save: _Path | None) -> None:
+    """국민연금 대량보유 지분 변동 공시 수집 (전체 상장사 순회, 20~40분 소요).
+
+    ⚠️  DART 일일 호출 한도(10,000건) 중 약 4,000건을 소모합니다.
+    """
+    import sys
+    import time as _time
+
+    console.print("[yellow]⚠️  주의[/yellow]")
+    console.print("  · 전체 상장사(약 4,000개) 순회 — [bold]20~40분[/bold] 소요")
+    console.print("  · DART 일일 호출 한도(10,000건) 중 [bold]약 4,000건 소모[/bold]")
+    console.print(f"  · 조회 기간: {since} ~ {until or '(종료일 없음)'}")
+    console.print()
+
+    start_ts = _time.time()
+
+    def _progress(current: int, total: int, name: str) -> None:
+        sys.stdout.write(f"\r🔍 [{current}/{total}] {name[:20].ljust(20)}")
+        sys.stdout.flush()
+
+    df = ingest.ingest_nps_holdings(since=since, until=until, reporter=reporter, progress_cb=_progress)
+    print()  # 줄바꿈
+
+    elapsed = round((_time.time() - start_ts) / 60, 1)
+
+    if df.empty:
+        console.print(f"[yellow]결과 없음[/yellow] — {since}~{until or '현재'} 기간 {reporter} 공시 없음")
+        return
+
+    out_path = save or ingest.nps_holdings_path(since, until)
+    df.to_csv(out_path, index=False, encoding="utf-8-sig")
+
+    console.print(f"[green]✓[/green] {reporter} 공시 {len(df)}건 수집 · {elapsed}분 소요")
+    console.print(f"[green]✓[/green] 저장: {out_path}")
+
+    t = Table(title=f"{reporter} 지분 변동 ({len(df)}건)", show_lines=False)
+    t.add_column("공시일", no_wrap=True)
+    t.add_column("회사명")
+    t.add_column("보유비율", justify="right")
+    t.add_column("증감", justify="right")
+    for _, row in df.iterrows():
+        irds = row["보유비율증감"]
+        color = "green" if str(irds).startswith("+") or (str(irds).replace(".", "").lstrip("-").isdigit() and float(irds or 0) > 0) else "red" if str(irds).startswith("-") or (str(irds).replace(".", "").lstrip("-").isdigit() and float(irds or 0) < 0) else "white"
+        t.add_row(row["공시접수일"], row["회사명"], f"{row['보유비율']}%", f"[{color}]{irds}[/{color}]")
+    console.print(t)
+
+
 @fetch.command("all")
 @click.argument("ticker")
 @click.option("--years-back", default=5, type=int, show_default=True)

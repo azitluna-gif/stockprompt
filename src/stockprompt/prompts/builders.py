@@ -1204,6 +1204,98 @@ def build_kr_overnight_signals(
     }
 
 
+# ---------- 미국 국채 수익률 곡선 (장단기 금리차) ----------
+
+def build_us_yield_curve(
+    _ticker: str | None, ctx: dict, *,
+    target_date: str | None = None,
+    **_opts,
+) -> dict[str, Any]:
+    """미국 국채 수익률 곡선 — 3M / 2Y / 5Y / 10Y / 30Y 및 장단기 스프레드.
+
+    yfinance 심볼:
+      ^IRX  13주(3개월)물  ÷ 100 = %
+      ^FVX  5년물
+      ^TNX  10년물
+      ^TYX  30년물
+    2년물(^IRX 대신 실제 2Y)은 yfinance에서 직접 제공하지 않아
+    "^TwoYearTreasury" 또는 BIL/SHY ETF yield로 추정하는 대신
+    CBOE 공개 심볼 없는 관계로 3M으로 단기를 대표한다.
+    """
+    try:
+        import yfinance as yf
+    except ImportError:
+        raise ValueError("yfinance 필요. '업데이트해줘' 자연어 호출")
+
+    if target_date:
+        end_dt = pd.Timestamp(target_date) + pd.Timedelta(days=2)
+        start_dt = pd.Timestamp(target_date) - pd.Timedelta(days=10)
+    else:
+        end_dt = pd.Timestamp.now()
+        start_dt = end_dt - pd.Timedelta(days=10)
+
+    symbols = {"3M": "^IRX", "5Y": "^FVX", "10Y": "^TNX", "30Y": "^TYX"}
+    raw = yf.download(
+        list(symbols.values()),
+        start=start_dt.strftime("%Y-%m-%d"),
+        end=end_dt.strftime("%Y-%m-%d"),
+        group_by="ticker",
+        progress=False,
+        auto_adjust=False,
+        threads=True,
+    )
+
+    def _latest(sym: str) -> tuple[float | None, float | None, str | None]:
+        try:
+            df = raw[sym][["Close"]].dropna()
+            if len(df) < 2:
+                return None, None, None
+            t = float(df["Close"].iloc[-1])
+            y = float(df["Close"].iloc[-2])
+            d = df.index[-1].strftime("%Y-%m-%d")
+            return round(t, 3), round(y, 3), d
+        except Exception:  # noqa: BLE001
+            return None, None, None
+
+    rates: dict[str, Any] = {}
+    as_of = None
+    for label, sym in symbols.items():
+        val, prev, date = _latest(sym)
+        rates[label] = {"value": val, "prev": prev, "change": round(val - prev, 3) if val and prev else None}
+        if date and as_of is None:
+            as_of = date
+
+    # 핵심 스프레드
+    r3m  = rates["3M"]["value"]
+    r5y  = rates["5Y"]["value"]
+    r10y = rates["10Y"]["value"]
+    r30y = rates["30Y"]["value"]
+
+    spreads: dict[str, float | None] = {
+        "10Y_3M": round(r10y - r3m, 3) if r10y and r3m else None,   # 경기침체 선행 지표
+        "10Y_5Y": round(r10y - r5y, 3) if r10y and r5y else None,
+        "30Y_10Y": round(r30y - r10y, 3) if r30y and r10y else None,
+    }
+
+    # 역전 여부 판정
+    def _inversion(spread: float | None) -> str:
+        if spread is None:
+            return "N/A"
+        if spread < 0:
+            return f"역전 ({spread:+.3f}%p)"
+        return f"정상 ({spread:+.3f}%p)"
+
+    return {
+        "yield_curve": {
+            "as_of": as_of,
+            "rates": rates,
+            "spreads": spreads,
+            "inversion_10y_3m": _inversion(spreads["10Y_3M"]),
+            "inversion_10y_5y": _inversion(spreads["10Y_5Y"]),
+        }
+    }
+
+
 # ---------- 외국인/기관 누적 순매수 상위 종목 ----------
 
 def build_foreign_flow_top(
@@ -1512,6 +1604,56 @@ def build_stop_loss_check(
 
 # ---------- catalog ----------
 
+def build_nps_holdings(_ticker: str | None, ctx: dict, **opts) -> dict[str, Any]:
+    """저장된 NPS CSV 파일을 읽어 템플릿에 주입.
+
+    --since / --until 옵션으로 파일을 찾고, 없으면 data/ 디렉토리에서
+    가장 최신 nps_holdings_*.csv 를 자동 선택.
+    """
+    from datetime import date
+    from stockprompt.config import settings as _s
+    from stockprompt.services.ingest import nps_holdings_path
+
+    since: str = opts.get("since", "")
+    until: str | None = opts.get("until") or None
+
+    csv_path = None
+    if since:
+        candidate = nps_holdings_path(since, until)
+        if candidate.exists():
+            csv_path = candidate
+
+    if csv_path is None:
+        # 최신 파일 자동 선택
+        candidates = sorted(_s.data_dir.glob("nps_holdings_*.csv"), reverse=True)
+        if candidates:
+            csv_path = candidates[0]
+
+    if csv_path is None or not csv_path.exists():
+        return {
+            "nps_rows": [],
+            "nps_csv": "",
+            "nps_count": 0,
+            "nps_file": None,
+            "nps_period_since": since,
+            "nps_period_until": until or "",
+            "as_of": date.today().isoformat(),
+        }
+
+    df = pd.read_csv(csv_path, dtype=str).fillna("")
+    csv_text = df.to_csv(index=False)
+
+    return {
+        "nps_rows": df.to_dict(orient="records"),
+        "nps_csv": csv_text,
+        "nps_count": len(df),
+        "nps_file": str(csv_path.name),
+        "nps_period_since": since or df["공시접수일"].min() if len(df) else "",
+        "nps_period_until": until or df["공시접수일"].max() if len(df) else "",
+        "as_of": date.today().isoformat(),
+    }
+
+
 BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
     "ticker_meta": build_ticker_meta,
     "snapshot": build_snapshot,
@@ -1533,6 +1675,8 @@ BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
     "kr_overnight_signals": build_kr_overnight_signals,
     "stop_loss_check": build_stop_loss_check,
     "foreign_flow_top": build_foreign_flow_top,
+    "nps_holdings": build_nps_holdings,
+    "us_yield_curve": build_us_yield_curve,
 }
 
 
@@ -1541,7 +1685,7 @@ BUILDERS_NEEDING_TICKER: set[str] = set(BUILDERS.keys()) - {
     "screening_result", "stable_uptrend_screening",
     "us_market_pulse", "market_adr", "market_indices",
     "kr_overnight_signals", "foreign_flow_top", "news_market",
-    "global_macro_news",
+    "global_macro_news", "nps_holdings", "us_yield_curve",
 }
 
 

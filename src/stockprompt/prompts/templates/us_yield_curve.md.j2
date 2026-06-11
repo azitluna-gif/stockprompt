@@ -1,0 +1,57 @@
+---
+description: 미국 국채 수익률 곡선 — 3M·5Y·10Y·30Y 금리 수치 + 장단기 스프레드(10Y-3M, 10Y-5Y) + 경기침체 시그널 해석
+triggers:
+  - "미국 금리차"
+  - "장단기 금리차"
+  - "수익률 곡선"
+  - "yield curve"
+  - "금리 역전"
+  - "미국 국채 금리"
+  - "단기 장기 금리"
+needs: [us_yield_curve]
+options:
+  target-date: { default: "", type: str, help: "기준일 YYYY-MM-DD (빈 값이면 최근 거래일)" }
+---
+# 미국 국채 수익률 곡선 (Yield Curve)
+
+기준일: {{ yield_curve.as_of or "N/A" }}
+
+---
+
+## 1. 금리 현황
+
+| 만기 | 현재 (%) | 전일 (%) | 전일 대비 |
+|------|--------:|--------:|----------:|
+| 3개월 (^IRX) | {{ yield_curve.rates["3M"].value or "N/A" }} | {{ yield_curve.rates["3M"].prev or "N/A" }} | {% if yield_curve.rates["3M"].change is not none %}{{ "%+.3f"|format(yield_curve.rates["3M"].change) }}%p{% else %}N/A{% endif %} |
+| 5년 (^FVX)   | {{ yield_curve.rates["5Y"].value or "N/A" }} | {{ yield_curve.rates["5Y"].prev or "N/A" }} | {% if yield_curve.rates["5Y"].change is not none %}{{ "%+.3f"|format(yield_curve.rates["5Y"].change) }}%p{% else %}N/A{% endif %} |
+| 10년 (^TNX)  | {{ yield_curve.rates["10Y"].value or "N/A" }} | {{ yield_curve.rates["10Y"].prev or "N/A" }} | {% if yield_curve.rates["10Y"].change is not none %}{{ "%+.3f"|format(yield_curve.rates["10Y"].change) }}%p{% else %}N/A{% endif %} |
+| 30년 (^TYX)  | {{ yield_curve.rates["30Y"].value or "N/A" }} | {{ yield_curve.rates["30Y"].prev or "N/A" }} | {% if yield_curve.rates["30Y"].change is not none %}{{ "%+.3f"|format(yield_curve.rates["30Y"].change) }}%p{% else %}N/A{% endif %} |
+
+---
+
+## 2. 장단기 스프레드
+
+| 스프레드 | 값 | 상태 |
+|----------|---:|------|
+| 10Y − 3M | {% if yield_curve.spreads["10Y_3M"] is not none %}{{ "%+.3f"|format(yield_curve.spreads["10Y_3M"]) }}%p{% else %}N/A{% endif %} | {{ yield_curve.inversion_10y_3m }} |
+| 10Y − 5Y | {% if yield_curve.spreads["10Y_5Y"] is not none %}{{ "%+.3f"|format(yield_curve.spreads["10Y_5Y"]) }}%p{% else %}N/A{% endif %} | {{ yield_curve.inversion_10y_5y }} |
+| 30Y − 10Y | {% if yield_curve.spreads["30Y_10Y"] is not none %}{{ "%+.3f"|format(yield_curve.spreads["30Y_10Y"]) }}%p{% else %}N/A{% endif %} | — |
+
+> **참고**: 10Y−3M 스프레드는 Fed·학계가 가장 주목하는 경기침체 선행 지표.
+> 역전(-) 상태가 3개월 이상 지속되면 12~18개월 내 침체 확률이 역사적으로 높음.
+
+---
+
+## 분석 요청
+
+위 데이터를 바탕으로 다음을 작성해주세요.
+
+1. **수익률 곡선 형태 진단** — 현재 곡선이 정상(우상향) / 평탄 / 역전 중 어느 상태인지, 전일 대비 변화 방향(스티프닝 / 플래트닝)을 한 단락으로 설명하세요.
+
+2. **10Y−3M 스프레드 해석** — 역전 여부와 수준을 바탕으로 시장이 보내는 경기침체 시그널 강도를 평가하세요. 역전 해소 중이면 그 함의도 포함하세요.
+
+3. **한국 시장 함의** — 미국 장단기 금리차 현황이 한국 주식·채권·환율에 주는 영향 채널을 간략히 설명하세요 (예: 외국인 자금 흐름, 한미 금리차, 성장주 밸류에이션).
+
+4. **한 줄 결론** — 현재 수익률 곡선이 투자자에게 주는 핵심 메시지를 한 문장으로 정리하세요.
+
+매수/매도 추천이 아닌 객관적 분석으로 작성해주세요.

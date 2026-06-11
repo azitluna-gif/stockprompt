@@ -53,6 +53,7 @@ _BUILDER_DATA_NEEDS: dict[str, set[str]] = {
     "kr_overnight_signals": set(),  # yfinance live (^KS200, EWY, USD/KRW)
     "stop_loss_check": set(),  # KRX live (종목 + 인덱스 일봉)
     "foreign_flow_top": set(),  # KRX live (투자자별 누적 순매수)
+    "us_yield_curve": set(),  # yfinance live (^IRX, ^FVX, ^TNX, ^TYX)
 }
 
 # 가격 데이터 freshness 임계치 (일). 0이면 캐시 마지막일이 오늘이 아닐 때마다 갱신 시도.

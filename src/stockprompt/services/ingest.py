@@ -294,3 +294,69 @@ def ingest_all(ticker: str, years_back: int = 5) -> dict:
     result["financials_FY"] = fin_count
     result["shares_FY"] = shr_count
     return result
+
+
+# ---------- NPS (국민연금) holdings ----------
+
+def ingest_nps_holdings(
+    since: str,
+    until: str | None = None,
+    reporter: str = "국민연금공단",
+    progress_cb=None,
+) -> pd.DataFrame:
+    """전체 상장사 순회 → reporter 대량보유 공시 수집 → DataFrame 반환.
+
+    Args:
+        since: 조회 시작일 YYYYMMDD
+        until: 조회 종료일 YYYYMMDD (None = 제한 없음)
+        reporter: 필터할 보고자 (기본: 국민연금공단)
+        progress_cb: (current, total, corp_name) → None 콜백 (진행 표시용)
+
+    Returns:
+        컬럼: 공시접수일, 회사코드, 회사명, 보고자, 보유비율, 보유비율증감
+    """
+    import time
+
+    corps = dart.all_corp_codes()
+    total = len(corps)
+    results = []
+
+    for i, corp in enumerate(corps):
+        if progress_cb:
+            progress_cb(i + 1, total, corp["corp_name"])
+
+        try:
+            items = dart.majorstock_by_corp(corp["corp_code"])
+            for item in items:
+                rcept_dt = item.get("rcept_dt", "")
+                if item.get("repror") != reporter:
+                    continue
+                if rcept_dt < since:
+                    continue
+                if until and rcept_dt > until:
+                    continue
+                results.append({
+                    "공시접수일": rcept_dt,
+                    "회사코드": corp["stock_code"],
+                    "회사명": item.get("corp_name", corp["corp_name"]),
+                    "보고자": item.get("repror", ""),
+                    "보유비율": item.get("stkrt", ""),
+                    "보유비율증감": item.get("stkrt_irds", ""),
+                })
+            time.sleep(0.01)
+        except Exception:  # noqa: BLE001
+            continue
+
+    if not results:
+        return pd.DataFrame(columns=["공시접수일", "회사코드", "회사명", "보고자", "보유비율", "보유비율증감"])
+
+    df = pd.DataFrame(results).drop_duplicates()
+    df = df.sort_values("공시접수일")
+    return df
+
+
+def nps_holdings_path(since: str, until: str | None = None) -> "Path":
+    """NPS CSV 저장 경로."""
+    from stockprompt.config import settings as _s
+    suffix = f"_{until}" if until else ""
+    return _s.data_dir / f"nps_holdings_{since}{suffix}.csv"

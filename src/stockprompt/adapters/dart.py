@@ -100,6 +100,54 @@ def shares_total(ticker: str, bsns_year: int, reprt: str = "FY") -> pd.DataFrame
     return df
 
 
+def all_corp_codes() -> list[dict]:
+    """전체 상장사 corp_code 목록 반환 (stock_code 있는 상장사만)."""
+    import io
+    import requests
+    import xml.etree.ElementTree as ET
+    import zipfile
+
+    if not settings.dart_api_key:
+        raise DartAdapterError("DART_API_KEY not set.")
+
+    resp = requests.get(
+        "https://opendart.fss.or.kr/api/corpCode.xml",
+        params={"crtfc_key": settings.dart_api_key},
+        timeout=30,
+    )
+    resp.raise_for_status()
+
+    with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
+        xml_data = zf.read("CORPCODE.xml")
+
+    root = ET.parse(io.BytesIO(xml_data)).getroot()
+    result = []
+    for item in root.findall("list"):
+        stock_code = (item.findtext("stock_code") or "").strip()
+        if stock_code:
+            result.append({
+                "corp_code": item.findtext("corp_code"),
+                "corp_name": item.findtext("corp_name"),
+                "stock_code": stock_code,
+            })
+    return result
+
+
+def majorstock_by_corp(corp_code: str) -> list[dict]:
+    """단일 corp_code의 대량보유상황보고 전체 반환."""
+    import requests
+
+    resp = requests.get(
+        "https://opendart.fss.or.kr/api/majorstock.json",
+        params={"crtfc_key": settings.dart_api_key, "corp_code": corp_code},
+        timeout=10,
+    )
+    data = resp.json()
+    if data.get("status") == "000":
+        return data.get("list", [])
+    return []
+
+
 def financial_statement_summary(
     ticker: str,
     bsns_year: int,
