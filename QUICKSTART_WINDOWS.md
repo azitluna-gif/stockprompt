@@ -1,5 +1,7 @@
 # stockprompt 빠른 시작 — Windows 🪟
 
+> 📖 **더 쉬운 설명이 필요하면** → [그림과 함께 보는 친절한 설치 가이드 (구글 문서)](https://docs.google.com/document/d/1F1F9WHl4874t47qfq2dF6eNGbLn39Sl07MkKVtTjJN8/edit?usp=sharing)
+
 완전 처음이라도 따라하면 됩니다. **약 30분** (GitHub CLI 단계 제거됨).
 
 목표: Claude Desktop 또는 Codex 앱에서 자연어로 "삼성전자 밸류에이션" 같이 한 줄 치면 끝.
