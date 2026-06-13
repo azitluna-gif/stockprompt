@@ -7,7 +7,7 @@
 >
 > 새 프롬프트 만들고 싶다면 → `PROMPT_GUIDE.md` 참고.
 
-**현재 등록된 프롬프트**: 24개 · 마지막 갱신: 2026-06-12
+**현재 등록된 프롬프트**: 25개 · 마지막 갱신: 2026-06-13
 
 ## 한눈에 보기
 
@@ -24,6 +24,7 @@
 | `ma20_pullback` | 월봉 MA20 눌림 + 거래대금 증가 후발 고탄력 후보 분류 | 월봉 20선 아래 · MA20 눌림 · 20일선 눌림 후보 · 이동평균 눌림 · … (+3) |
 | `market_adr` | KOSPI/KOSDAQ ADR(등락비율) 산출 — 20거래일 상승·하락 누계로 시장 과열/바닥권 판정 | ADR 계산 · ADR 분석 · 등락비율 확인 · 시장 ADR · … (+4) |
 | `move_explain` | 종목의 최근 급등/급락 사유를 가격 변동 + 당일 뉴스로 진단 | <종목명/티커> 왜 올랐어 · <종목명/티커> 왜 떨어졌어 · <종목명/티커> 급등 사유 · <종목명/티커> 급락 사유 · … (+3) |
+| `news_fundamental` | 최근 뉴스 센티먼트 + 재무 펀더멘탈을 결합한 종합 판단 — 뉴스 카탈리스트·호재/악재 판정에 수익성·밸류에... | <종목명/티커> 뉴스 펀더멘탈 · <종목명/티커> 뉴스 재무 분석 · <종목명/티커> 뉴스 종합 분석 · <종목명/티커> 펀더멘탈 뉴스 · … (+1) |
 | `news_judge` | 최근 뉴스만으로 종목의 호재/악재 센티먼트 + 카탈리스트 판정 | <종목명/티커> 뉴스 호재 악재 · <종목명/티커> 뉴스 호재인가 · <종목명/티커> 뉴스 판정 · <종목명/티커> 뉴스 센티먼트 · … (+3) |
 | `news_theme_scan` | 최근 시장 뉴스에서 떠오르는 테마/섹터를 군집화하고 관련 종목을 매핑 | 뉴스 테마 스캔 · 떠오르는 테마 · 요즘 뜨는 섹터 · 뉴스에서 테마 찾아줘 · … (+3) |
 | `nps_scan` | 국민연금공단 대량보유 지분 변동 공시를 분석해 투자 시사점 도출 | 국민연금 지분 변동 · 국민연금 매수 종목 · NPS 신규 편입 · 국민연금 최근 공시 · … (+4) |
@@ -354,7 +355,31 @@ sp prompt move_explain <ticker> [--news-days ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/move_explain.md.j2`](src/stockprompt/prompts/templates/move_explain.md.j2)
 
 
-### 12. `news_judge` — 최근 뉴스만으로 종목의 호재/악재 센티먼트 + 카탈리스트 판정
+### 12. `news_fundamental` — 최근 뉴스 센티먼트 + 재무 펀더멘탈을 결합한 종합 판단 — 뉴스 카탈리스트·호재/악재 판정에 수익성·밸류에이션 지표를 더해 투자 맥락을 제공
+
+**자연어 호출 예시**:
+- "<종목명/티커> 뉴스 펀더멘탈"
+- "<종목명/티커> 뉴스 재무 분석"
+- "<종목명/티커> 뉴스 종합 분석"
+- "<종목명/티커> 펀더멘탈 뉴스"
+- "<종목명/티커> 뉴스랑 재무 같이 봐줘"
+
+**CLI 직접 호출**:
+```bash
+sp prompt news_fundamental <ticker> [--fs-div CFS]
+```
+
+**사용하는 데이터**: `ticker_meta` (종목명·시장·기준일), `snapshot` (현재가·시총·TTM 멀티플), `ratios` (재무비율 (ROE/EPS/마진)), `news`
+
+**옵션**:
+- `--news-days` (기본 `30`) — 뉴스 조회 기간 (일)
+- `--news-limit` (기본 `20`) — 뉴스 최대 건수
+- `--fs-div` (기본 `OFS`, 선택지: CFS/OFS) — 재무제표 구분 (연결 CFS / 별도 OFS)
+
+**원본 템플릿**: [`src/stockprompt/prompts/templates/news_fundamental.md.j2`](src/stockprompt/prompts/templates/news_fundamental.md.j2)
+
+
+### 13. `news_judge` — 최근 뉴스만으로 종목의 호재/악재 센티먼트 + 카탈리스트 판정
 
 **자연어 호출 예시**:
 - "<종목명/티커> 뉴스 호재 악재"
@@ -379,7 +404,7 @@ sp prompt news_judge <ticker> [--news-days ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/news_judge.md.j2`](src/stockprompt/prompts/templates/news_judge.md.j2)
 
 
-### 13. `news_theme_scan` — 최근 시장 뉴스에서 떠오르는 테마/섹터를 군집화하고 관련 종목을 매핑
+### 14. `news_theme_scan` — 최근 시장 뉴스에서 떠오르는 테마/섹터를 군집화하고 관련 종목을 매핑
 
 **자연어 호출 예시**:
 - "뉴스 테마 스캔"
@@ -405,7 +430,7 @@ sp prompt news_theme_scan <ticker> [--theme-keywords ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/news_theme_scan.md.j2`](src/stockprompt/prompts/templates/news_theme_scan.md.j2)
 
 
-### 14. `nps_scan` — 국민연금공단 대량보유 지분 변동 공시를 분석해 투자 시사점 도출
+### 15. `nps_scan` — 국민연금공단 대량보유 지분 변동 공시를 분석해 투자 시사점 도출
 
 **자연어 호출 예시**:
 - "국민연금 지분 변동"
@@ -431,7 +456,7 @@ sp prompt nps_scan <ticker> [--since ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/nps_scan.md.j2`](src/stockprompt/prompts/templates/nps_scan.md.j2)
 
 
-### 15. `overheat_risk` — 급등/과열 후보 추격금지 및 눌림 재분류
+### 16. `overheat_risk` — 급등/과열 후보 추격금지 및 눌림 재분류
 
 **자연어 호출 예시**:
 - "과열 후보"
@@ -467,7 +492,7 @@ sp prompt overheat_risk <ticker> [--screen-file ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/overheat_risk.md.j2`](src/stockprompt/prompts/templates/overheat_risk.md.j2)
 
 
-### 16. `recent_filings_meaning` — 최근 공시 10개를 가져와 각각의 의미와 투자자 관점의 함의를 분석
+### 17. `recent_filings_meaning` — 최근 공시 10개를 가져와 각각의 의미와 투자자 관점의 함의를 분석
 
 **자연어 호출 예시**:
 - "<종목명/티커> 최근 공시"
@@ -491,7 +516,7 @@ sp prompt recent_filings_meaning <ticker> [--filings-months ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/recent_filings_meaning.md.j2`](src/stockprompt/prompts/templates/recent_filings_meaning.md.j2)
 
 
-### 17. `sample` — 종목 핵심 지표 한 줄 평가
+### 18. `sample` — 종목 핵심 지표 한 줄 평가
 
 **자연어 호출 예시**:
 - "<종목명/티커> 한 줄 평가"
@@ -514,7 +539,7 @@ sp prompt sample <ticker> [--fs-div CFS]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/sample.md.j2`](src/stockprompt/prompts/templates/sample.md.j2)
 
 
-### 18. `screening` — 바텀업 주간 스크리닝 - 후보 지속가능성 5축 분류
+### 19. `screening` — 바텀업 주간 스크리닝 - 후보 지속가능성 5축 분류
 
 **자연어 호출 예시**:
 - "후보 발굴"
@@ -549,7 +574,7 @@ sp prompt screening <ticker> [--screen-file ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/screening.md.j2`](src/stockprompt/prompts/templates/screening.md.j2)
 
 
-### 19. `stable_uptrend` — 두 달 연속 안정 상승 + 가속 + 표편 작은 종목 N개 자동 선정 후 3단계 분석 (이유·요약·지속성)
+### 20. `stable_uptrend` — 두 달 연속 안정 상승 + 가속 + 표편 작은 종목 N개 자동 선정 후 3단계 분석 (이유·요약·지속성)
 
 **자연어 호출 예시**:
 - "안정 상승 종목 발굴"
@@ -580,7 +605,7 @@ sp prompt stable_uptrend <ticker> [--markets KOSPI]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/stable_uptrend.md.j2`](src/stockprompt/prompts/templates/stable_uptrend.md.j2)
 
 
-### 20. `stop_loss_check` — 평단가 + 진입일 기반 손절/트레일링 청산 트리거 체크. 손실구간은 평단 -10% OR 지수 대비 상대 -10%, 이익구간은 진입 후 최고점 대비 지수 대비 상대 -10% 룰.
+### 21. `stop_loss_check` — 평단가 + 진입일 기반 손절/트레일링 청산 트리거 체크. 손실구간은 평단 -10% OR 지수 대비 상대 -10%, 이익구간은 진입 후 최고점 대비 지수 대비 상대 -10% 룰.
 
 **자연어 호출 예시**:
 - "손절 체크"
@@ -609,7 +634,7 @@ sp prompt stop_loss_check <ticker> [--index-code 1001]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/stop_loss_check.md.j2`](src/stockprompt/prompts/templates/stop_loss_check.md.j2)
 
 
-### 21. `trend` — 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
+### 22. `trend` — 추세 분석 - Holy Grail 셋업 / 추세 건강도 / 보유자 진단
 
 **자연어 호출 예시**:
 - "<종목명/티커> 추세 분석"
@@ -638,7 +663,7 @@ sp prompt trend <ticker> [--days ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/trend.md.j2`](src/stockprompt/prompts/templates/trend.md.j2)
 
 
-### 22. `us_to_kr_pulse` — 미국장 일간 스캔(S&P 500 + NASDAQ-100) → 섹터·테마 강세 분석 + 한국장 다음 거래일 시나리오 매핑
+### 23. `us_to_kr_pulse` — 미국장 일간 스캔(S&P 500 + NASDAQ-100) → 섹터·테마 강세 분석 + 한국장 다음 거래일 시나리오 매핑
 
 **자연어 호출 예시**:
 - "미국장 스캔"
@@ -667,7 +692,7 @@ sp prompt us_to_kr_pulse <ticker> [--target-date ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/us_to_kr_pulse.md.j2`](src/stockprompt/prompts/templates/us_to_kr_pulse.md.j2)
 
 
-### 23. `us_yield_curve` — 미국 국채 수익률 곡선 — 3M·5Y·10Y·30Y 금리 수치 + 장단기 스프레드(10Y-3M, 10Y-5Y) + 경기침체 시그널 해석
+### 24. `us_yield_curve` — 미국 국채 수익률 곡선 — 3M·5Y·10Y·30Y 금리 수치 + 장단기 스프레드(10Y-3M, 10Y-5Y) + 경기침체 시그널 해석
 
 **자연어 호출 예시**:
 - "미국 금리차"
@@ -691,7 +716,7 @@ sp prompt us_yield_curve <ticker> [--target-date ...]
 **원본 템플릿**: [`src/stockprompt/prompts/templates/us_yield_curve.md.j2`](src/stockprompt/prompts/templates/us_yield_curve.md.j2)
 
 
-### 24. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
+### 25. `valuation` — 밸류에이션 - DCF + 멀티플 + Bull/Base/Bear 3 시나리오 (2-3년 시야)
 
 **자연어 호출 예시**:
 - "<종목명/티커> 밸류에이션"

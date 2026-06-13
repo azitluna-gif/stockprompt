@@ -1,0 +1,114 @@
+---
+description: 최근 뉴스 센티먼트 + 재무 펀더멘탈을 결합한 종합 판단 — 뉴스 카탈리스트·호재/악재 판정에 수익성·밸류에이션 지표를 더해 투자 맥락을 제공
+triggers:
+  - "<종목명/티커> 뉴스 펀더멘탈"
+  - "<종목명/티커> 뉴스 재무 분석"
+  - "<종목명/티커> 뉴스 종합 분석"
+  - "<종목명/티커> 펀더멘탈 뉴스"
+  - "<종목명/티커> 뉴스랑 재무 같이 봐줘"
+needs: [ticker_meta, snapshot, ratios, news]
+options:
+  news-days: { default: 30, type: int, help: "뉴스 조회 기간 (일)" }
+  news-limit: { default: 20, type: int, help: "뉴스 최대 건수" }
+  fs-div: { default: OFS, choices: [CFS, OFS], help: "재무제표 구분 (연결 CFS / 별도 OFS)" }
+---
+# {{ name }} ({{ ticker }}) 뉴스 + 펀더멘탈 종합 분석
+
+기준일: {{ as_of }} · 시장: {{ market }}
+
+---
+
+## 1. 재무 스냅샷
+
+| 항목 | 값 |
+|---|---|
+| 현재가 | {{ snapshot.price|fmt_price }} |
+| 시가총액 | {{ snapshot.market_cap|fmt_num }} |
+| PER | {{ snapshot.per|fmt_mult }} |
+| PBR | {{ snapshot.pbr|fmt_mult }} |
+| PSR | {{ snapshot.psr|fmt_mult }} |
+| 매출액 | {{ snapshot.revenue|fmt_num }} |
+| 영업이익 | {{ snapshot.operating_income|fmt_num }} |
+| 순이익 | {{ snapshot.net_income|fmt_num }} |
+
+## 2. 수익성 · 건전성 비율
+
+| 지표 | 값 |
+|---|---|
+| 영업이익률 | {{ ratios.operating_margin|fmt_pct }} |
+| 순이익률 | {{ ratios.net_margin|fmt_pct }} |
+| ROE | {{ ratios.roe|fmt_pct }} |
+| ROA | {{ ratios.roa|fmt_pct }} |
+| 부채비율 | {{ ratios.debt_ratio|fmt_pct }} |
+| 유동비율 | {{ ratios.current_ratio|fmt_mult }} |
+| CFO/당기순이익 | {{ ratios.cfo_to_ni|fmt_mult }} |
+
+---
+
+## 3. 최근 뉴스 ({{ news_period.days }}일, 총 {{ news_items|length }}건)
+
+{% if news_error %}
+> ⚠️ 뉴스 수집 실패: {{ news_error }} (NAVER_CLIENT_ID/SECRET 확인)
+{% elif news_items %}
+| 일자 | 출처 (⭐주요) | 제목 | 요약 |
+|---|---|---|---|
+{% for n in news_items -%}
+| {{ n.published }} | {{ n.source }}{% if n.tier == 'major' %} ⭐{% endif %} | {{ n.title }} | {{ n.summary|truncate(60) }} |
+{% endfor %}
+{% else %}
+(최근 {{ news_period.days }}일 관련 뉴스 없음)
+{% endif %}
+
+## 3.5 🌐 해외 뉴스 (크로스체크{% if global_news_symbol %} · {{ global_news_symbol }}{% endif %})
+
+{% if global_news_items %}
+| 일자 | 출처 | 제목 |
+|---|---|---|
+{% for n in global_news_items -%}
+| {{ n.published }} | {{ n.source }} | {{ n.title }} |
+{% endfor %}
+{% else %}
+(관련 해외 뉴스 없음)
+{% endif %}
+
+---
+
+## 4. 분석 요청
+
+위 재무 데이터와 뉴스를 함께 보고 다음을 작성하세요.
+
+### A. 뉴스 카탈리스트 판정표
+
+종목 고유 이슈(수주·신제품·실적·경쟁·규제)와 시황 뉴스를 구분해 최대 8개 카탈리스트로 정리:
+
+| 카탈리스트 | 기사 수 | 판정 | 근거 (한 줄) | 지속성 |
+|---|---|---|---|---|
+
+- 🟢 호재 / 🔴 악재 / ⚪ 중립·시황
+
+### B. 펀더멘탈 평가
+
+1. **밸류에이션 수준** — 현재 PER/PBR/PSR이 업종 평균 대비 고평가·저평가·적정 중 어느 쪽인지, 그 근거
+2. **수익성 질** — 영업이익률·ROE·CFO/NI를 보고 이익의 질(현금흐름 뒷받침 여부) 평가
+3. **재무 건전성** — 부채비율·유동비율 기준 재무 리스크 한 줄 평
+
+### C. 뉴스 × 펀더멘탈 교차 판단
+
+- 뉴스 센티먼트와 펀더멘탈이 **일치**하는가, **엇갈리는**가?
+  - 예) 호재 뉴스 + 탄탄한 수익성 → 긍정 신호 강화
+  - 예) 호재 뉴스 + 적자·고부채 → 기대 선반영 주의
+- 센티먼트 점수 (-5 ~ +5): ___ / ±5
+- 종합 코멘트 (3-5문장)
+
+### D. 관찰 포인트
+
+향후 1개월 내 주목할 것 2-3가지 (실적 발표·수주 공시·정책 일정 등).
+
+---
+
+## 출력 규칙
+
+- 한국어 Markdown
+- "매수/매도 추천" 금지 — "긍정 신호", "주의 요인", "함의", "관찰 필요" 사용
+- 뉴스 단일 기사 과신 금지, 복수 교차 확인
+- 마지막에 면책 한 줄: "본 분석은 뉴스·재무 데이터 해석이며 매수/매도 추천이 아닙니다."
