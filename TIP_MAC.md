@@ -19,9 +19,11 @@ source ~/.zshrc
 
 ### 프로젝트 디렉토리에 .envrc 생성
 
+`$HOME`은 macOS가 자동으로 현재 사용자 홈 디렉토리로 치환하므로 그대로 복사해서 사용하면 된다.
+
 ```bash
-echo 'source /Users/vince/stockprompt/.venv/bin/activate' > /Users/vince/stockprompt/.envrc
-direnv allow /Users/vince/stockprompt
+echo 'source $HOME/stockprompt/.venv/bin/activate' > ~/stockprompt/.envrc
+direnv allow ~/stockprompt
 ```
 
 ### 동작 방식
@@ -38,7 +40,7 @@ direnv allow /Users/vince/stockprompt
 
 ```bash
 # .envrc 삭제
-rm /Users/vince/stockprompt/.envrc
+rm ~/stockprompt/.envrc
 
 # ~/.zshrc에서 direnv 훅 줄 삭제 후
 source ~/.zshrc
