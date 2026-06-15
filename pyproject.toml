@@ -26,6 +26,8 @@ dependencies = [
     "openpyxl>=3.1",
     "yfinance>=0.2.40",
     "lxml>=5.0",
+    "finance-datareader>=0.9",
+    "fredapi>=0.5",
 ]
 
 [project.optional-dependencies]

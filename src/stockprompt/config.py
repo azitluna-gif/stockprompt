@@ -26,6 +26,9 @@ class Settings:
     dart_api_key: str | None
     naver_client_id: str | None
     naver_client_secret: str | None
+    anthropic_api_key: str | None
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "gemma4:12b"
 
     @property
     def prices_cache_dir(self) -> Path:
@@ -59,6 +62,9 @@ def load_settings() -> Settings:
         dart_api_key=os.getenv("DART_API_KEY") or None,
         naver_client_id=os.getenv("NAVER_CLIENT_ID") or None,
         naver_client_secret=os.getenv("NAVER_CLIENT_SECRET") or None,
+        anthropic_api_key=os.getenv("ANTHROPIC_API_KEY") or None,
+        ollama_base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
+        ollama_model=os.getenv("OLLAMA_MODEL", "gemma4:12b"),
     )
     s.ensure_dirs()
     return s

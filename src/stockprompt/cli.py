@@ -956,5 +956,369 @@ def skill_clean() -> None:
         console.print("[dim]삭제할 sp-* skill이 없습니다.[/dim]")
 
 
+# ── hybrid ──────────────────────────────────────────────────────────────────
+
+@cli.group()
+def hybrid() -> None:
+    """로컬 Ollama(gemma4:12b) 단일 파이프라인 — 뉴스 + 정량 데이터 종합 투자 분석."""
+
+
+@hybrid.command("analyze")
+@click.argument("name")
+@click.option("--ticker", "-t", default=None, help="종목 코드 (예: 005930)")
+@click.option("--news-limit", default=15, show_default=True, help="수집 뉴스 건수")
+@click.option("--ollama-model", default=None, help="Ollama 모델 오버라이드 (기본: gemma4:12b)")
+@click.option(
+    "--regime",
+    type=click.Choice(["BULL", "BEAR", "RANGE"], case_sensitive=False),
+    default=None,
+    help="시장 국면 직접 지정",
+)
+@click.option("--auto-classify", is_flag=True, help="KOSPI200 MA 기반 국면 자동 탐지")
+@click.option("--use-macro", is_flag=True, help="환율·금리 매크로 보정 포함 국면 탐지")
+def hybrid_analyze(
+    name: str,
+    ticker: str | None,
+    news_limit: int,
+    ollama_model: str | None,
+    regime: str | None,
+    auto_classify: bool,
+    use_macro: bool,
+) -> None:
+    """종목명으로 뉴스를 수집하고 gemma4:12b 로 종합 투자 시그널을 스트리밍 출력합니다.
+
+    예: sp hybrid analyze 삼성전자 --ticker 005930
+        sp hybrid analyze 삼성전자 --ticker 005930 --use-macro
+        sp hybrid analyze 삼성전자 --ticker 005930 --regime BULL
+    """
+    from stockprompt.services import hybrid_pipeline
+
+    # 국면 결정
+    detected_regime = regime
+    if detected_regime is None:
+        if use_macro:
+            from stockprompt.services.market_classifier import classify_with_macro
+            r = classify_with_macro()
+            detected_regime = r
+            console.print(f"[cyan]▶[/cyan] 매크로 국면 탐지: {r.summary()}")
+        elif auto_classify:
+            from stockprompt.services.market_classifier import classify
+            r = classify()
+            detected_regime = r.regime
+            console.print(f"[cyan]▶[/cyan] 기술적 국면 탐지: {r.summary()}")
+
+    console.print(f"[cyan]▶[/cyan] {name} 분석 시작 → gemma4:12b …\n")
+    hybrid_pipeline.run(
+        name,
+        ticker=ticker,
+        news_limit=news_limit,
+        ollama_model=ollama_model,
+        regime=detected_regime,
+        stream=True,
+    )
+
+
+@hybrid.command("score")
+@click.argument("tickers", nargs=-1, required=True)
+@click.option("--window", default=60, show_default=True, help="RS·Beta 계산 영업일 창")
+@click.option("--min-score", default=0.0, show_default=True, help="최소 점수 필터 (0=프로파일 기본값)")
+@click.option("--top", default=20, show_default=True, help="상위 N개 출력")
+@click.option(
+    "--regime",
+    type=click.Choice(["BULL", "BEAR", "RANGE"], case_sensitive=False),
+    default=None,
+    help="국면 직접 지정 (미지정 시 --auto-classify 없으면 RANGE 기본)",
+)
+@click.option("--auto-classify", is_flag=True, help="KOSPI 200 MA 분석으로 기술적 국면 자동 탐지")
+@click.option("--use-macro", is_flag=True, help="환율·연준금리 매크로 보정 포함 국면 탐지")
+@click.option("--json-out", is_flag=True, help="JSON 으로 출력")
+def hybrid_score(
+    tickers: tuple[str, ...],
+    window: int,
+    min_score: float,
+    top: int,
+    regime: str | None,
+    auto_classify: bool,
+    use_macro: bool,
+    json_out: bool,
+) -> None:
+    """종목 코드 목록의 RS·Beta·ROE·PER 점수를 국면별 프로파일로 계산해 순위 출력.
+
+    예: sp hybrid score 005930 000660 --auto-classify
+        sp hybrid score 005930 000660 --use-macro   (매크로 보정 포함)
+        sp hybrid score 005930 000660 --regime BULL
+    """
+    import json as _json
+
+    from stockprompt.services.scorer import screen_and_rank
+
+    regime_label = regime or ("매크로 보정 탐지" if use_macro else ("자동 탐지" if auto_classify else "RANGE(기본)"))
+    console.print(f"[cyan]▶[/cyan] {len(tickers)}개 종목 스코어링 [국면: {regime_label}] …")
+    df = screen_and_rank(
+        list(tickers),
+        top=top,
+        min_score=min_score if min_score > 0 else None,
+        window=window,
+        regime=regime,
+        auto_classify=auto_classify,
+        use_macro=use_macro,
+    )
+
+    if df.empty:
+        console.print("[yellow]스크리닝 통과 종목 없음[/yellow]")
+        return
+
+    if json_out:
+        console.print(_json.dumps(df.to_dict("records"), ensure_ascii=False, indent=2))
+        return
+
+    t = Table(title=f"정량 스코어 상위 {len(df)}개")
+    for col in ("rank", "ticker", "name", "total", "rs_score", "beta_score", "roe_score", "per_score", "rs", "b", "roe_pct", "per"):
+        t.add_column(col)
+    for _, r in df.iterrows():
+        def _f(v, fmt=".2f"):
+            return "-" if v is None or (isinstance(v, float) and v != v) else format(v, fmt)
+        t.add_row(
+            str(int(r["rank"])),
+            str(r["ticker"]),
+            str(r.get("name") or "-"),
+            _f(r["total"]),
+            _f(r["rs_score"]),
+            _f(r["beta_score"]),
+            _f(r["roe_score"]),
+            _f(r["per_score"]),
+            _f(r.get("rs")),
+            _f(r.get("b")),
+            _f(r.get("roe_pct")),
+            _f(r.get("per")),
+        )
+    console.print(t)
+
+
+@hybrid.command("screen-analyze")
+@click.argument("tickers", nargs=-1, required=True)
+@click.option("--screen-top", default=20, show_default=True, help="스크리닝 통과 상위 N개")
+@click.option("--min-score", default=0.0, show_default=True, help="최소 점수 (0=프로파일 기본값)")
+@click.option("--window", default=60, show_default=True, help="RS·Beta 계산 영업일 창")
+@click.option("--news-limit", default=10, show_default=True, help="종목당 뉴스 건수")
+@click.option(
+    "--regime",
+    type=click.Choice(["BULL", "BEAR", "RANGE"], case_sensitive=False),
+    default=None,
+    help="국면 직접 지정",
+)
+@click.option("--auto-classify", is_flag=True, help="KOSPI200 MA 로 국면 자동 탐지")
+@click.option("--use-macro", is_flag=True, help="환율·금리 매크로 보정 포함 국면 탐지")
+@click.option("--ollama-model", default=None, help="Ollama 모델 오버라이드 (기본: gemma4:12b)")
+def hybrid_screen_analyze(
+    tickers: tuple[str, ...],
+    screen_top: int,
+    min_score: float,
+    window: int,
+    regime: str | None,
+    auto_classify: bool,
+    use_macro: bool,
+    news_limit: int,
+    ollama_model: str | None,
+) -> None:
+    """정량 스크리닝(국면 적응형) → 통과 종목 gemma4:12b 종합 분석.
+
+    TICKERS 중 국면 프로파일 기준 통과 종목만 뉴스 + 정량 데이터를 결합하여 분석합니다.
+
+    예: sp hybrid screen-analyze 005930 000660 035420 --auto-classify
+        sp hybrid screen-analyze 005930 000660 --regime BEAR --min-score 40
+        sp hybrid screen-analyze 005930 000660 --use-macro
+    """
+    from stockprompt.services.hybrid_pipeline import run_screened_pipeline
+
+    regime_label = regime or ("매크로 탐지" if use_macro else ("자동 탐지" if auto_classify else "RANGE(기본)"))
+    console.print(
+        f"[cyan]▶[/cyan] {len(tickers)}개 종목 스크리닝 [국면: {regime_label}] → gemma4:12b 파이프라인 …"
+    )
+    result = run_screened_pipeline(
+        list(tickers),
+        screen_top=screen_top,
+        screen_min_score=min_score if min_score > 0 else None,
+        window=window,
+        news_limit=news_limit,
+        ollama_model=ollama_model,
+        regime=regime,
+        auto_classify=auto_classify,
+        use_macro=use_macro,
+        stream=True,
+    )
+
+    sc = result["screening"]
+    console.print(
+        f"[green]✓[/green] 스크리닝: {sc['input_count']}개 → 통과 {sc['passed_count']}개"
+    )
+
+    records = sc.get("ranked_df_records", [])
+    if records:
+        t = Table(title="스크리닝 통과 종목 순위")
+        for col in ("rank", "ticker", "name", "total", "rs", "b", "roe_pct", "per"):
+            t.add_column(col)
+        for r in records:
+            def _f(v: Any) -> str:
+                return "-" if v is None or (isinstance(v, float) and v != v) else f"{v:.2f}"
+            t.add_row(
+                str(int(r.get("rank", 0))),
+                str(r.get("ticker", "")),
+                str(r.get("name") or "-"),
+                _f(r.get("total")),
+                _f(r.get("rs")),
+                _f(r.get("b")),
+                _f(r.get("roe_pct")),
+                _f(r.get("per")),
+            )
+        console.print(t)
+
+    # Ollama/Claude 결과 요약
+    for pr in result.get("pipeline_results", []):
+        name = pr.get("name", "?")
+        rel = pr.get("relevant_count", 0)
+        sig = pr.get("claude_signal") or {}
+        overall = sig.get("overall_signal", "N/A")
+        summary = sig.get("summary", "")
+        console.print(
+            f"\n[bold]{name}[/bold] — 뉴스 관련 {rel}건 | 시그널: {overall}"
+        )
+        if summary:
+            console.print(f"  {summary}")
+
+
+@hybrid.command("check-ollama")
+@click.option("--model", default=None, help="확인할 모델 (기본: 설정값)")
+def hybrid_check_ollama(model: str | None) -> None:
+    """로컬 Ollama 서버 연결 상태와 모델 확인."""
+    from stockprompt.adapters.ollama import OllamaClient
+    from stockprompt.config import settings
+
+    client = OllamaClient(model=model)
+    if client.is_available():
+        m = model or settings.ollama_model
+        console.print(f"[green]✓[/green] Ollama 서버 연결 OK ({settings.ollama_base_url})")
+        console.print(f"[green]✓[/green] 사용 모델: {m}")
+    else:
+        console.print(
+            f"[red]✗[/red] Ollama 서버에 연결할 수 없습니다 ({settings.ollama_base_url})\n"
+            "  → `ollama serve` 를 실행한 뒤 다시 시도하세요."
+        )
+
+
+# ── market ──────────────────────────────────────────────────────────────────
+
+@cli.group()
+def market() -> None:
+    """시장 국면 분류 (KOSPI 200 MA 기반)."""
+
+
+@market.command("regime")
+@click.option("--macro", is_flag=True, help="환율·연준금리 매크로 보정 포함 분석")
+@click.option("--json-out", is_flag=True, help="JSON 으로 출력")
+def market_regime(macro: bool, json_out: bool) -> None:
+    """현재 KOSPI 200 국면(BULL/BEAR/RANGE)을 MA20·MA60 기준으로 판별.
+
+    --macro 플래그를 추가하면 USD/KRW 환율·연준금리를 결합해
+    기술적 BULL 신호에 매크로 위험 보정을 적용한다.
+
+    예: sp market regime
+        sp market regime --macro
+    """
+    import json as _json
+
+    from stockprompt.services.market_classifier import classify, classify_with_macro
+
+    if macro:
+        console.print("[cyan]▶[/cyan] KOSPI 200 + 매크로(환율·금리) 국면 분석 중 …")
+        result = classify_with_macro()
+    else:
+        console.print("[cyan]▶[/cyan] KOSPI 200 기술적 국면 분석 중 …")
+        result = classify()
+
+    if json_out:
+        out: dict = {
+            "regime": result.regime.value,
+            "regime_ko": result.regime.label_ko,
+            "intensity": result.intensity,
+            "price": result.price,
+            "ma20": result.ma20,
+            "ma60": result.ma60,
+            "ma20_slope": result.ma20_slope,
+            "ma_gap_pct": result.ma_gap_pct,
+            "as_of": str(result.as_of),
+        }
+        if result.macro_risk is not None:
+            mr = result.macro_risk
+            out["macro"] = {
+                "risk_level": mr.level.value,
+                "fx": {
+                    "rate": mr.fx.rate,
+                    "ma20": mr.fx.ma20,
+                    "divergence_pct": mr.fx.divergence_pct,
+                    "risk": mr.fx.risk.value,
+                    "source": mr.fx.source,
+                },
+                "rate": {
+                    "current": mr.rate.current_rate,
+                    "lookback_avg": mr.rate.lookback_avg,
+                    "delta_bp": mr.rate.delta_bp,
+                    "trend": mr.rate.trend.value,
+                    "source": mr.rate.source,
+                },
+            }
+        console.print(_json.dumps(out, ensure_ascii=False, indent=2))
+        return
+
+    regime_color = {"BULL": "green", "BEAR": "red", "RANGE": "yellow"}[result.regime.value]
+    intensity_bar = "█" * int(result.intensity * 10) + "░" * (10 - int(result.intensity * 10))
+    console.print(
+        f"[bold {regime_color}]{result.regime.value}[/bold {regime_color}] "
+        f"({result.regime.label_ko})  기준일: {result.as_of}  "
+        f"intensity: {intensity_bar} {result.intensity:.2f}"
+    )
+
+    t = Table(show_header=True)
+    t.add_column("항목", style="dim")
+    t.add_column("값", justify="right")
+    t.add_row("KOSPI200 현재가", f"{result.price:,.1f}")
+    t.add_row("MA20", f"{result.ma20:,.1f}")
+    t.add_row("MA60", f"{result.ma60:,.1f}")
+    slope_arrow = "↑" if result.ma20_slope > 0 else ("↓" if result.ma20_slope < 0 else "→")
+    t.add_row("MA20 기울기 (5일)", f"{result.ma20_slope:+.2f} {slope_arrow}")
+    t.add_row("MA20 vs MA60 갭", f"{result.ma_gap_pct:+.2f}%")
+
+    if result.macro_risk is not None:
+        mr = result.macro_risk
+        risk_color = {"HIGH": "red", "MEDIUM": "yellow", "LOW": "green"}[mr.level.value]
+        t.add_row("", "")
+        t.add_row(f"매크로 위험", f"[{risk_color}]{mr.level.value}[/{risk_color}]")
+        t.add_row("  USD/KRW", mr.fx.summary())
+        t.add_row("  연준금리", mr.rate.summary())
+        t.add_row("  국면 강도 (intensity)", f"{result.intensity:.2f}")
+
+    console.print(t)
+    console.print(f"\n[dim]{result.summary()}[/dim]")
+
+
+@market.command("profiles")
+def market_profiles() -> None:
+    """국면별 ScoringProfile(가중치·임계값) 목록을 출력."""
+    from stockprompt.services.scorer import _PROFILES
+
+    for key, p in _PROFILES.items():
+        console.print(f"\n[bold]{key}[/bold] — {p.label}")
+        t = Table(show_header=False)
+        t.add_column("항목", style="dim")
+        t.add_column("값")
+        t.add_row("가중치", f"RS {p.weight_rs:.0f}  Beta {p.weight_beta:.0f}  ROE {p.weight_roe:.0f}  PER {p.weight_per:.0f}")
+        t.add_row("Beta 선호", f"center={p.beta_center:.2f}, radius={p.beta_radius:.2f}")
+        t.add_row("최소 통과 점수", str(p.min_score))
+        t.add_row("하드필터 RS 최소", str(p.rs_min or "-"))
+        t.add_row("하드필터 ROE 최소", f"{p.roe_min}%" if p.roe_min else "-")
+        t.add_row("하드필터 Beta 최대", str(p.beta_max or "-"))
+        console.print(t)
+
+
 if __name__ == "__main__":
     cli()
