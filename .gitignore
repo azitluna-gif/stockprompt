@@ -26,10 +26,10 @@ docs_cache/
 .idea/
 .DS_Store
 
-# Claude Code 자동 생성 skill (prompts/templates/에서 derived)
+# Claude Code/Antigravity 자동 생성 skill (prompts/templates/에서 derived)
 # 기존 4개 skill (weekly-screening/daily-market-scan/future-value-valuation/trend-analysis)은
 # 직접 작성한 자산이므로 commit 대상이다. sp- prefix만 ignore.
-.claude/skills/sp-*/
+.agents/skills/sp-*/
 # 사용자별 Claude Code 권한 설정 — 시크릿은 아니지만 환경 의존적
 .claude/settings.local.json
 

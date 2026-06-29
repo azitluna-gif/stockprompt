@@ -21,8 +21,8 @@ from stockprompt.prompts import _frontmatter, registry
 
 SP_PREFIX = "sp-"
 PROJECT_ROOT = Path(__file__).parent.parent.parent.parent
-PROJECT_SKILLS_DIR = PROJECT_ROOT / ".claude" / "skills"
-PROJECT_AGENTS_MD = PROJECT_ROOT / "AGENTS.md"
+PROJECT_SKILLS_DIR = PROJECT_ROOT / ".agents" / "skills"
+PROJECT_AGENTS_MD = PROJECT_ROOT / ".agents" / "AGENTS.md"
 PROJECT_PROMPTS_MD = PROJECT_ROOT / "PROMPTS.md"
 
 # AGENTS.md 내 우리 섹션을 idempotent하게 교체하기 위한 마커.
@@ -49,18 +49,14 @@ description: {description}
 
 사용자가 한국 종목 6자리 코드와 함께 요청하면:
 
-1. **Bash로 실행 — `.venv/bin/sp` 풀경로 사용**:
+1. **`run_command` 도구로 실행 — `.venv/Scripts/sp.exe` 풀경로 사용**:
 
+   Windows 환경이므로 터미널에서 다음 명령을 실행하세요:
    ```bash
-   .venv/bin/sp prompt {prompt_name} <ticker>{example_opts}
+   .venv/Scripts/sp.exe prompt {prompt_name} <ticker>{example_opts}
    ```
 
-   ⚠️ `source .venv/bin/activate && sp ...` 같은 shell chain 패턴 **절대 사용 금지**.
-   Claude Code의 권한 시스템이 `source` 같은 shell builtin chain은 보수적으로
-   처리해서 매번 "한 번만 허용" 프롬프트가 뜸. 풀경로 호출은 `.claude/settings.json`의
-   `Bash(.venv/bin/sp *)` allow 패턴에 깔끔히 매칭되어 자동 허용됨.
-
-   - Windows 환경에서는 `.venv/Scripts/sp.exe` 로 대체.
+   ⚠️ 파워셸(PowerShell) 환경을 가정하고 실행하세요.
 
 2. **stdout 텍스트를 본인 분석 입력으로 즉시 사용** — 텍스트의 "## 요청" 또는 "# 분석 요청"
    섹션의 지시에 따라 본인이 직접 한국어 Markdown 분석 응답을 작성합니다.
@@ -70,7 +66,6 @@ description: {description}
 
 ## 절대 하지 말 것
 
-- ❌ `source .venv/bin/activate && sp ...` 패턴 — 권한 프롬프트 매번 뜸. 풀경로 `.venv/bin/sp` 사용.
 - ❌ `sp prompt` 출력 텍스트를 그대로 사용자에게 보여주고 멈추기 (그 텍스트는 사용자용이 아니라 **본인의 입력**입니다)
 - ❌ "이 프롬프트를 ChatGPT/Claude에 붙여넣으세요" 같은 안내로 끝내기
 - ❌ "분석을 진행할까요?" 같은 추가 확인 요청 (요청 자체가 분석 지시입니다)
